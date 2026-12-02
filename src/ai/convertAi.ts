@@ -24,7 +24,7 @@ import { escapeRe, normalize } from '../input/normalize.ts';
 import type { ConvertedCase, ManualCase, Rule, RuleRow, StepRow } from '../types.ts';
 import { loadVocab, type Vocab } from '../vocab/loadVocab.ts';
 import { validateRows } from '../validate/validateRows.ts';
-import { aiAvailable, aiLabel, aiModel, callClaude, parseJson } from './claude.ts';
+import { aiAvailable, aiLabel, aiModel, callClaude, isAuthError, parseJson } from './claude.ts';
 
 export const CANDIDATES = path.join(projectRoot, 'rules', 'ai-candidates.yaml');
 const LEARNED = path.join(projectRoot, 'rules', 'learned.yaml');
@@ -174,7 +174,7 @@ export async function aiConvert(
   if (!open.length) return { cases, ai: { ...ai, why: 'nothing left for the AI' } };
   ai.queue = open.slice(0, max).map((c) => c.testCaseId);
   ai.overLimit = open.slice(max).map((c) => c.testCaseId);
-  if (!aiAvailable()) return { cases, ai: { ...ai, why: `${pct}% converted by the local rules (< ${threshold}%): ${ai.queue.length} case(s) would go to the AI - needs ANTHROPIC_API_KEY (or groq_demo_key)` } };
+  if (!aiAvailable()) return { cases, ai: { ...ai, why: `${pct}% converted by the local rules (< ${threshold}%): ${ai.queue.length} case(s) would go to the AI - needs ANTHROPIC_API_KEY` } };
 
   ai.ran = true;
   const { vocab } = loadVocab();
@@ -182,14 +182,22 @@ export async function aiConvert(
   const byId = new Map(manual.map((m) => [m.id, m]));
   const saved = readCandidates();
   const out = [...cases];
+  let stopped = '';
   for (const c of open.slice(0, max)) {
+    if (stopped) {
+      ai.stillOpen.push({ testCaseId: c.testCaseId, why: 'not sent: the AI key did not work (see above)' });
+      continue;
+    }
     const m = byId.get(c.manualId);
     if (!m) continue;
     let mappings: AiMapping[] = [];
     try {
       mappings = parseJson<{ mappings?: AiMapping[] }>(await callClaude({ system, user: userPrompt(m, c) })).mappings ?? [];
     } catch (e) {
-      ai.stillOpen.push({ testCaseId: c.testCaseId, why: `AI call failed: ${(e as Error).message}` });
+      const msg = (e as Error).message;
+      ai.stillOpen.push({ testCaseId: c.testCaseId, why: `AI call failed: ${msg}` });
+      // a wrong / invalid key fails every case the same way: stop after the first one
+      if (isAuthError(msg)) stopped = msg;
       continue;
     }
     // check every proposal before trying it
@@ -238,7 +246,9 @@ export async function aiConvert(
     }
   }
   if (ai.candidates.length) writeCandidates(saved);
-  ai.why = `${pct}% converted by the local rules (< ${threshold}%): AI (${aiLabel()}) converted ${ai.converted.length} of ${ai.queue.length} case(s)`;
+  ai.why = stopped
+    ? `${pct}% converted by the local rules (< ${threshold}%): AI (${aiLabel()}) STOPPED - the key did not work: ${stopped.slice(0, 220)}`
+    : `${pct}% converted by the local rules (< ${threshold}%): AI (${aiLabel()}) converted ${ai.converted.length} of ${ai.queue.length} case(s)`;
   return { cases: out, ai };
 }
 

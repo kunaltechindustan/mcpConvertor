@@ -247,7 +247,7 @@ server.registerTool(
       name: z.string().optional().describe('scope name (default: the folder name)'),
       includePartial: z.boolean().optional(),
       project: z.string().optional(),
-      ai: z.boolean().optional().describe('AI step for what the rules cannot convert: true = always, false = never, default = below ai.convertBelowPercent (needs ANTHROPIC_API_KEY or groq_demo_key)'),
+      ai: z.boolean().optional().describe('AI step for what the rules cannot convert: true = always, false = never, default = below ai.convertBelowPercent (needs ANTHROPIC_API_KEY)'),
     },
   },
   async ({ folder, name, includePartial, project, ai }) => {

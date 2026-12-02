@@ -11,10 +11,7 @@ newCasesEnabled: 1                   # TestCases.Enabled for converted cases: 1 
 # AI ("agentic") side: the healer asks Claude FIRST for failed steps of NEW rules, then the local healer.
 # Needs the Windows user variable ANTHROPIC_API_KEY (never put the key in this file). Without it: local healer only.
 ai:
-  enabled: auto                      # auto = on when an AI key exists; off = never
-  provider: auto                     # auto = Claude when ANTHROPIC_API_KEY exists, else Groq when groq_demo_key exists; or anthropic / groq
-  model: claude-sonnet-5-5           # Claude model (main provider)
-  groqModel: openai/gpt-oss-120b     # Groq demo model (free tier: ~1,000 requests/day, 8,000 tokens/minute)
-  groqMaxTokens: 3000                # answer size per Groq call (counts against the per-minute limit)
+  enabled: auto                      # auto = on when ANTHROPIC_API_KEY exists; off = never
+  model: claude-sonnet-5-5
   convertBelowPercent: 60            # AI converts the PARTIAL / MANUAL cases when the local rules fully convert less than this % of a folder
   maxCasesPerRun: 40                 # most cases sent to the AI in one conversion (cost cap)

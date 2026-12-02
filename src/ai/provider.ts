@@ -5,7 +5,6 @@
  *                                                     NEW rule; the converter asks Claude for the phrases the local
  *                                                     rules cannot convert when a folder converts below
  *                                                     ai.convertBelowPercent (see src/ai/convertAi.ts)
- *   only groq_demo_key set                           -> the same, with the free Groq demo key (ai.groqModel)
  *   no key                                          -> local healer / local rules only; the report lists what the
  *                                                     AI would have done (AI queue)
  *
@@ -16,7 +15,7 @@
 import { settings } from '../config.ts';
 import type { StepRow } from '../types.ts';
 import type { Heal, StepFailure } from '../heal/healer.ts';
-import { aiAvailable, aiLabel, aiModel, aiProvider, callClaude, parseJson } from './claude.ts';
+import { aiAvailable, aiLabel, aiModel, anthropicKey, callClaude, parseJson } from './claude.ts';
 
 export interface AiHealer {
   model: string;
@@ -25,7 +24,7 @@ export interface AiHealer {
 
 export function aiStatus(): { on: boolean; why: string } {
   if ((settings().ai?.enabled ?? 'auto') === 'off') return { on: false, why: 'switched off in config/settings.yaml (ai.enabled: off)' };
-  if (!aiAvailable() && !aiProvider()) return { on: false, why: 'no ANTHROPIC_API_KEY (or groq_demo_key) yet - local rules / local healer only' };
+  if (!aiAvailable() && !anthropicKey()) return { on: false, why: 'no ANTHROPIC_API_KEY yet - local rules / local healer only' };
   return { on: true, why: `on (${aiLabel()})` };
 }
 

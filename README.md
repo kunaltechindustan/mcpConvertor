@@ -84,4 +84,4 @@ npm test
 npm run typecheck
 ```
 
-Node 22.18+ runs the TypeScript directly (no build step). See `docs/PLAN.md` for the design and phases.
+Node 22.18+ runs the TypeScript directly (no build step). See `COMMANDS.md` for every command.

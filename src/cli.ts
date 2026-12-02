@@ -13,7 +13,7 @@
  *   npm run testiny -- status  "<folder>"                     converted vs Testiny now, last GameTest run
  *
  * Learning (local MCP): npm run learn -- "<folder>"  |  npm run learn -- list | approve <id> | reject <id>
- * AI step (needs ANTHROPIC_API_KEY, or groq_demo_key for the demo): automatic below ai.convertBelowPercent; force --ai, block --no-ai
+ * AI step (needs ANTHROPIC_API_KEY): automatic below ai.convertBelowPercent; force --ai, block --no-ai
  *
  * After a run with failures:
  *   npm run heal -- "<folder or workbook>" [--rerun] [--headed]   sort failures (game bug vs automation), heal only NEW-rule steps  */
@@ -54,7 +54,9 @@ function printAi(ai: AiRunResult | undefined) {
   if (ai.ran && ai.converted.length) console.log(`  converted by AI: ${ai.converted.join(', ')}${ai.candidates.length ? `  (new local rules: ${ai.candidates.join(', ')})` : ''}`);
   if (ai.ran && ai.stillOpen.length) {
     console.log(`  still not converted (the AI's answer was checked and not used, or it says a person is needed):`);
-    for (const o of ai.stillOpen) console.log(`    ${o.testCaseId.padEnd(8)} ${o.why.slice(0, 160)}`);
+    const notSent = ai.stillOpen.filter((o) => o.why.startsWith('not sent'));
+    for (const o of ai.stillOpen.filter((x) => !x.why.startsWith('not sent'))) console.log(`    ${o.testCaseId.padEnd(8)} ${o.why.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
+    if (notSent.length) console.log(`    not sent (key did not work): ${notSent.map((o) => o.testCaseId).join(', ')}`);
   }
   if (!ai.ran && ai.wanted && ai.queue.length) console.log(`  would go to the AI: ${ai.queue.join(', ')}`);
   if (ai.overLimit.length) console.log(`  over the per-run limit (convert again to continue): ${ai.overLimit.length} case(s)`);

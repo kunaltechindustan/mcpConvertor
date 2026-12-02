@@ -23,14 +23,17 @@ Needs the Windows user variable `TESTINY_API_KEY` (System > Environment Variable
 | Convert and run it in GameTest straight away | `npm run testiny -- convert "Last One Standing" --run --headed` |
 | What changed in Testiny since the last pull, last run result | `npm run testiny -- status "Last One Standing"` |
 | Bring Testiny changes in (only new / changed cases; same workbook) | `npm run testiny -- update "Last One Standing"` |
+| Update and send what the rules cannot convert to the AI | `npm run testiny -- update "Last One Standing" --ai` |
 | Update and run | `npm run testiny -- update "Last One Standing" --run` |
 | Also write PARTIAL cases | add `--include-partial` |
 | Run random pattern cases several times | add `--run --repeat 3` |
 
 - Cases are named like in Testiny: **TC-292**. The workbook is `output\last-one-standing\last-one-standing-<date-time>.xlsx`.
 - `update` keeps the same file: a backup of the previous version goes to `backups\`, a **Changes** sheet lists what happened
-  (added / changed / removed in Testiny / now partial). Removed cases are switched off, never deleted. QA's own edits on
-  unchanged cases (e.g. Enabled) are kept. A case only counts as "changed" when its text changed in Testiny.
+  (added / changed / removed in Testiny / new, not convertible / now partial). Removed cases are switched off, never deleted.
+  QA's own edits on unchanged cases (e.g. Enabled) are kept. A case only counts as "changed" when its text changed in Testiny.
+- `update` also tries again the cases that could not be converted last time (the rules may have learned them since).
+- **Close the workbook in Excel first.** If it is open, `update` stops straight away (before calling Testiny or the AI).
 - **Long cases** (more than 10 min, e.g. "every symbol 3 in a row" = up to 800 spins) are written **switched off**, tagged
   `long`, with **EstimatedMin** and a note. Set `Enabled = 1` to run one; its time limit is raised to fit. The limit is
   `longCaseMinutes` in `config\settings.yaml`.
@@ -60,11 +63,8 @@ The local rules always convert first. **If they fully convert less than 60% of a
 | QA approves / removes one | `npm run learn -- approve ai-1234abcd` / `npm run learn -- reject ai-1234abcd` |
 
 - Without a key nothing is called: the report's **AI** sheet lists the cases that would go to the AI.
-- **Which AI:** Claude when `ANTHROPIC_API_KEY` is set; otherwise the free **Groq demo key** (Windows user variable
-  `groq_demo_key`, model `ai.groqModel` = `openai/gpt-oss-120b`). Force one with `ai.provider: anthropic | groq` in
-  `config\settings.yaml`. The "AI step" line shows which one ran.
-- Groq free tier: about 1,000 requests a day and 8,000 tokens a minute (one case uses about 2,500). When the minute's limit is
-  reached the converter waits and tries again ("Groq rate limit - waiting ..."), so a big folder takes a few minutes.
+- A key that is not a Claude key (Claude keys start with `sk-ant-`) is named in the message, and the AI step stops after
+  the first bad-key answer. After adding or changing the key, open a **new terminal**.
 - `--no-write` (preview) never calls the AI unless you add `--ai`. At most `ai.maxCasesPerRun` (40) cases per run.
 
 ## After a run with failures: heal (built to find real bugs)
@@ -102,7 +102,7 @@ Standing from Testiny"*, *"What's the status of Last One Standing?"*, *"Heal the
 
 | What | Command |
 |---|---|
-| Convert a whole file (scope name = file name) | `npm run convert -- "C:\Users\Kunal\Downloads\Testiny-Export.xlsx"` |
+| Convert a whole file (scope name = file name) | `npm run convert -- "C:\path\to\Testiny-Export.xlsx"` |
 | Give the scope a name (folder + file name) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --name "Sol Reactor control panel"` |
 | Only some cases | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --ids 2808,4391` |
 | Everything except some cases (e.g. already run) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --exclude-ids 2808,4391` |
@@ -121,7 +121,7 @@ npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --name "Sol Re
 
 Notes:
 - Paths with spaces need `"quotes"`. IDs can be written `2808` or `T2808`.
-- Converted cases are called `T` + Testiny ID (2808 → `T2808`). They are **on** (Enabled = 1, ready to run) unless you use `--disable`.
+- Cases from a manual Excel are called `T` + Testiny ID (2808 → `T2808`); cases pulled from the Testiny API are `TC-` + ID, as in Testiny. They are **on** (Enabled = 1, ready to run) unless you use `--disable`.
   The default is `newCasesEnabled` in `config\settings.yaml`.
 - At the end it prints the new file, the coverage report and the GameTest command to run it.
 
@@ -179,7 +179,7 @@ Settings > `TestTimeoutMin` in GameTest.
 Open Claude Code in the MCPTestConvertor folder (`.mcp.json` connects the tools), then just type things like:
 
 - *"Convert samples/testiny-sol-reactor-control-panel.xlsx as scope 'Sol Reactor control panel' and write the new workbook."*
-- *"Convert C:\Users\Kunal\Downloads\Autoplay.xlsx without writing anything and tell me which cases are PARTIAL and why."*
+- *"Convert C:\path\to\Autoplay.xlsx without writing anything and tell me which cases are PARTIAL and why."*
 - *"Make a workbook for scope 'Sol Reactor bets' with only cases 2825, 2828, 2829."*
 - *"Convert it as scope 'Sol Reactor autoplay' but keep the cases switched off, I want to review them first."*
 - *"Convert the file again but leave out 2808 and 4391, they already ran."*
@@ -203,7 +203,7 @@ the case stays PARTIAL.
 ## Typical scope workflow
 
 1. **Convert the scope** (one manual Excel = one scope):
-   `npm run convert -- "C:\Users\Kunal\Downloads\Sol Reactor autoplay.xlsx" --name "Sol Reactor autoplay"`
+   `npm run convert -- "C:\path\to\Sol Reactor autoplay.xlsx" --name "Sol Reactor autoplay"`
 2. **Review in Excel**: open the new file in `output\sol-reactor-autoplay\`, read the `-coverage.xlsx` next to it
    (why cases are PARTIAL/MANUAL). The cases are on: set `Enabled = 0` on the TestCases sheet for any you
    don't want to run (or convert with `--disable` and switch on only the ones you have checked).

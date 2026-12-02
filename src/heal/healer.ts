@@ -233,7 +233,7 @@ export async function heal(workbook: string, opts: { results?: string; rerun?: b
         f.why = `New rule(s) ${newRules.join(', ')} (new vocabulary / feature, never passed before): ${proposal.what}${proposal.by === 'ai' ? ' (AI healer)' : ''}`;
       } else {
         f.verdict = 'no heal found';
-        f.why = `New rule(s) ${newRules.join(', ')} but no known safe fix for: ${f.error.slice(0, 120)}${ai ? '' : ' (AI healer is off: no ANTHROPIC_API_KEY or groq_demo_key)'}`;
+        f.why = `New rule(s) ${newRules.join(', ')} but no known safe fix for: ${f.error.slice(0, 120)}${ai ? '' : ' (AI healer is off: no ANTHROPIC_API_KEY)'}`;
       }
     }
     failures.push(f);

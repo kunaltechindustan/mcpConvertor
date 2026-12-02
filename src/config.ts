@@ -19,8 +19,8 @@ export interface Settings {
   longCaseMinutes: number;
   /** average seconds per spin, for the run-time estimate */
   secondsPerSpin: number;
-  /** AI side (healer first, later PARTIAL phrases): enabled auto = on when ANTHROPIC_API_KEY (or the Groq demo key) exists */
-  ai?: { enabled?: 'auto' | 'off'; provider?: 'auto' | 'anthropic' | 'groq'; model?: string; groqModel?: string; groqMaxTokens?: number; convertBelowPercent?: number; maxCasesPerRun?: number };
+  /** AI side (healer first, later PARTIAL phrases): enabled auto = on when ANTHROPIC_API_KEY exists */
+  ai?: { enabled?: 'auto' | 'off'; model?: string; convertBelowPercent?: number; maxCasesPerRun?: number };
 }
 
 /** Settings (config/settings.yaml), with env overrides. Read on every call so edits apply without a restart. */
