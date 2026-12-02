@@ -58,6 +58,14 @@ export interface AiRunResult {
   stillOpen: { testCaseId: string; why: string }[];
   candidates: string[];
   overLimit: string[];
+  /** AUTO share after the AI, in % (same base as autoPercent) */
+  afterPercent?: number;
+  /** cases the AI really answered (for update: not sent again while their text is unchanged) */
+  answered: string[];
+  /** 'coverage' = below the threshold / --ai; 'update' = new or changed cases the rules could not convert */
+  reason?: 'coverage' | 'forced' | 'update';
+  /** the key did not work: the AI step stopped */
+  stopped?: string;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -160,14 +168,14 @@ export const autoPercent = (cases: ConvertedCase[]) => (cases.length ? Math.roun
 export async function aiConvert(
   manual: ManualCase[],
   cases: ConvertedCase[],
-  opts: ConvertOptions & { force?: boolean; skip?: boolean; folderPercent?: number } = {},
+  opts: ConvertOptions & { force?: boolean; skip?: boolean; folderPercent?: number; onlyIds?: Set<string>; reason?: AiRunResult['reason'] } = {},
 ): Promise<{ cases: ConvertedCase[]; ai: AiRunResult }> {
   const s = settings();
   const threshold = Number(s.ai?.convertBelowPercent ?? 60);
   const max = Number(s.ai?.maxCasesPerRun ?? 40);
   const pct = opts.folderPercent ?? autoPercent(cases);
-  const open = cases.filter((c) => c.status !== 'AUTO');
-  const ai: AiRunResult = { autoPercent: pct, threshold, wanted: false, ran: false, why: '', queue: [], converted: [], stillOpen: [], candidates: [], overLimit: [] };
+  const open = cases.filter((c) => c.status !== 'AUTO' && (!opts.onlyIds || opts.onlyIds.has(c.manualId)));
+  const ai: AiRunResult = { autoPercent: pct, afterPercent: pct, threshold, wanted: false, ran: false, why: '', queue: [], converted: [], stillOpen: [], candidates: [], overLimit: [], answered: [], reason: opts.reason ?? (opts.force ? 'forced' : 'coverage') };
   if (opts.skip) return { cases, ai: { ...ai, why: 'AI step skipped (--no-ai)' } };
   ai.wanted = !!opts.force || pct < threshold;
   if (!ai.wanted) return { cases, ai: { ...ai, why: `${pct}% converted by the local rules (AI step only below ${threshold}%)` } };
@@ -193,6 +201,7 @@ export async function aiConvert(
     let mappings: AiMapping[] = [];
     try {
       mappings = parseJson<{ mappings?: AiMapping[] }>(await callClaude({ system, user: userPrompt(m, c) })).mappings ?? [];
+      ai.answered.push(c.manualId);
     } catch (e) {
       const msg = (e as Error).message;
       ai.stillOpen.push({ testCaseId: c.testCaseId, why: `AI call failed: ${msg}` });
@@ -246,6 +255,8 @@ export async function aiConvert(
     }
   }
   if (ai.candidates.length) writeCandidates(saved);
+  ai.stopped = stopped || undefined;
+  ai.afterPercent = autoPercent(out);
   ai.why = stopped
     ? `${pct}% converted by the local rules (< ${threshold}%): AI (${aiLabel()}) STOPPED - the key did not work: ${stopped.slice(0, 220)}`
     : `${pct}% converted by the local rules (< ${threshold}%): AI (${aiLabel()}) converted ${ai.converted.length} of ${ai.queue.length} case(s)`;

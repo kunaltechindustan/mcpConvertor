@@ -109,3 +109,22 @@ test('a candidate whose steps all passed in a run moves to learned.yaml', () => 
   assert.equal(readCandidates().length, 0);
   assert.match(fs.readFileSync(FILES[1], 'utf8'), /proven in a GameTest run/);
 });
+
+test('AI effort: before / after %, only the chosen cases are sent, answered cases are recorded', async () => {
+  const spin5: ManualCase = { id: '9003', idPrefix: 'TC-', title: 'Spin 5 times', folder: LMS, precondition: '', steps: ['spin 5 times'], expected: [] };
+  const knob: ManualCase = { id: '9004', idPrefix: 'TC-', title: 'Twist the golden knob', folder: LMS, precondition: '', steps: ['Twist the golden knob'], expected: ['Knob sparkles'] };
+  const manual = [knob, spin5];
+  const first = convertCases(manual).cases;
+  const asked = fakeClaude([{ phrase: 'Twist the golden knob', kind: 'action', rows: [{ Action: 'MouseClick', Target: 'spin', Assert: 'played', Value: '1' }] }, { phrase: 'Knob sparkles', kind: 'manual', reason: 'animation' }]);
+  const { ai } = await aiConvert(manual, first, {});
+  assert.equal(ai.autoPercent, 50); // spin5 converts locally, the knob case does not
+  assert.equal(ai.afterPercent, 50); // the AI says part of it is manual: still 50%
+  assert.deepEqual(ai.queue, ['TC-9004']);
+  assert.deepEqual(ai.answered, ['9004']);
+  assert.equal(asked.length, 1);
+  // update mode: only the ids given are sent, whatever the %
+  const none = await aiConvert(manual, first, { force: true, onlyIds: new Set<string>(), reason: 'update' });
+  assert.deepEqual(none.ai.queue, []);
+  assert.equal(asked.length, 1);
+  assert.equal(none.ai.reason, 'update');
+});

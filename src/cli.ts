@@ -48,18 +48,38 @@ function printCase(c: ConvertedCase, rows: boolean) {
 }
 
 const aiFlag = () => (flag('no-ai') ? false : flag('ai') ? true : undefined);
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** One line that tells the tester what the AI did: local rules X% -> with AI Y%. Details only with --show. */
 function printAi(ai: AiRunResult | undefined) {
   if (!ai) return;
-  console.log(`AI step: ${ai.why}`);
-  if (ai.ran && ai.converted.length) console.log(`  converted by AI: ${ai.converted.join(', ')}${ai.candidates.length ? `  (new local rules: ${ai.candidates.join(', ')})` : ''}`);
-  if (ai.ran && ai.stillOpen.length) {
-    console.log(`  still not converted (the AI's answer was checked and not used, or it says a person is needed):`);
-    const notSent = ai.stillOpen.filter((o) => o.why.startsWith('not sent'));
-    for (const o of ai.stillOpen.filter((x) => !x.why.startsWith('not sent'))) console.log(`    ${o.testCaseId.padEnd(8)} ${o.why.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
-    if (notSent.length) console.log(`    not sent (key did not work): ${notSent.map((o) => o.testCaseId).join(', ')}`);
+  const before = ai.autoPercent;
+  const after = ai.afterPercent ?? before;
+  const why = ai.reason === 'update' ? 'cases the local rules could not convert' : ai.reason === 'forced' ? '--ai' : `below ${ai.threshold}%`;
+  let line: string;
+  if (!ai.wanted) {
+    line = ai.why.startsWith('AI step skipped') ? (flag('no-ai') ? 'not used (--no-ai)' : 'skipped in a preview (--no-write) - add --ai to try it') : ai.reason === 'update' ? 'not needed - every new / changed case converted with the local rules' : `not needed - local rules converted ${before}% (AI starts below ${ai.threshold}%)`;
+  } else if (!ai.queue.length) {
+    line = `not needed - nothing left for the AI (${before}% converted)`;
+  } else if (!ai.ran) {
+    line = `local rules ${before}% (${why}) -> ${plural(ai.queue.length, 'case')} would go to the AI, but ANTHROPIC_API_KEY is not set`;
+  } else if (ai.stopped) {
+    line = `local rules ${before}% (${why}) -> AI STOPPED, the key did not work: ${ai.stopped.replace(/\s+/g, ' ').slice(0, 160)}`;
+  } else {
+    const gain = after - before;
+    line = `local rules ${before}% (${why}) -> AI converted ${ai.converted.length} of ${ai.queue.length} -> now ${after}% fully automated${gain > 0 ? ` (+${gain}%)` : ''}`;
   }
-  if (!ai.ran && ai.wanted && ai.queue.length) console.log(`  would go to the AI: ${ai.queue.join(', ')}`);
-  if (ai.overLimit.length) console.log(`  over the per-run limit (convert again to continue): ${ai.overLimit.length} case(s)`);
+  console.log(`AI step:   ${line}`);
+  if (ai.ran && ai.candidates.length) console.log(`           the MCP learned ${plural(ai.candidates.length, 'new rule')} (used without AI next time)`);
+  if (ai.overLimit.length) console.log(`           ${plural(ai.overLimit.length, 'case')} over the per-run limit - run it again to continue`);
+  if (flag('show') && ai.ran && ai.stillOpen.length)
+    for (const o of ai.stillOpen) console.log(`           still open ${o.testCaseId.padEnd(8)} ${o.why.replace(/\s+/g, ' ').trim().slice(0, 160)}`);
+}
+
+/** Short "what next" block. */
+function printNext(lines: [string, string][]) {
+  console.log('\nNext:');
+  for (const [what, cmd] of lines) console.log(`  ${what.padEnd(24)} ${cmd}`);
 }
 
 /** --run: hands the workbook to GameTest (npm run suite) right away. */
@@ -88,37 +108,50 @@ async function testiny(sub: string | undefined, folder: string | undefined) {
   if (sub === 'convert') {
     const r = await convertFolder(folder, fopts);
     r.warnings.forEach((w) => console.warn(`WARNING ${w}`));
-    for (const c of r.cases) printCase(c, flag('show'));
-    console.log(`\n${r.cases.length} cases: ${r.counts.AUTO} AUTO, ${r.counts.PARTIAL} PARTIAL, ${r.counts.MANUAL} MANUAL`);
+    if (flag('show')) for (const c of r.cases) printCase(c, true);
+    console.log(`\n${r.scope}: ${r.cases.length} cases -> ${r.counts.AUTO} AUTO, ${r.counts.PARTIAL} PARTIAL, ${r.counts.MANUAL} MANUAL`);
     printAi(r.ai);
-    const long = r.cases.filter((c) => c.long && r.written.includes(c.testCaseId));
-    if (long.length) console.log(`Long cases written switched OFF: ${long.map((c) => `${c.testCaseId} (~${c.estimatedMin} min)`).join(', ')}`);
     if (!r.workbook) {
       const noGame = r.cases.filter((c) => !c.gameId).length;
       if (flag('no-write')) return console.log('Nothing written (--no-write).');
       if (noGame) return console.log(`No workbook written: this folder is not set up as a game yet (add it to config\\games.yaml and to GameTest's Games sheet). ${r.counts.AUTO} case(s) would be ready.`);
       return console.log('No workbook written (no case was fully converted).');
     }
-    console.log(`Workbook: ${r.workbook}  (${r.written.length} cases)`);
-    if (r.excelList) console.log(`GameTest check: ${r.excelList.ok ? 'OK' : 'FAILED'} (${r.excelList.tests} enabled tests)`);
-    if (r.report) console.log(`Coverage report: ${r.report}`);
-    console.log(`Next time, only changes: npm run testiny -- update "${folder}"`);
-    if (flag('run') && r.excelList?.ok !== false) runInGameTest(r.workbook);
-    else if (r.runCommand) console.log(`Run it (in GameTest): ${r.runCommand}`);
+    const long = r.cases.filter((c) => c.long && r.written.includes(c.testCaseId)).length;
+    console.log(`Workbook:  ${r.workbook}`);
+    console.log(`           ${r.written.length} cases written${long ? ` (${long} long ones switched off)` : ''}${r.excelList ? ` - GameTest check ${r.excelList.ok ? 'OK' : 'FAILED'}` : ''}`);
+    if (r.report) console.log(`Report:    ${r.report}  (why cases are PARTIAL / MANUAL)`);
+    if (flag('run') && r.excelList?.ok !== false) return runInGameTest(r.workbook);
+    printNext([
+      ['Run it (in GameTest)', r.runCommand ?? ''],
+      ['Later, Testiny changes', `npm run testiny -- update "${folder}"${opt('name') ? ` --name "${opt('name')}"` : ''}`],
+      ['Case by case details', 'add --show'],
+    ]);
     return;
   }
   if (sub === 'update') {
     const r = await updateFolder(folder, fopts);
     const n = (k: string) => r.changes.filter((c) => c.change === k).length;
-    const found = n('new, not convertible') + r.changes.filter((c) => c.change === 'added' && c.details === 'new in Testiny').length;
-    console.log(`\n${r.scope}: ${found} new in Testiny, ${n('added')} added to the workbook, ${n('changed')} changed, ${n('removed in Testiny')} removed in Testiny, ${n('new, not convertible') + n('now partial/manual')} not convertible (not written - add a rule or use the AI step)`);
-    for (const c of r.changes) console.log(`  ${c.change.padEnd(21)} ${c.testCaseId.padEnd(8)} ${c.title}${c.details ? `  - ${c.details}` : ''}`);
-    for (const s of r.skipped) console.log(`  not written: ${s.testCaseId} - ${s.reason}`);
+    const isNew = (c: { change: string; details?: string }) => c.change === 'new, not convertible' || (c.change === 'added' && c.details === 'new in Testiny');
+    const newCount = r.changes.filter(isNew).length;
+    const changed = n('changed') + r.changes.filter((c) => c.change === 'now partial/manual' && c.details !== 'no longer in the folder').length;
+    const notConv = n('new, not convertible') + n('now partial/manual');
+    const retried = r.changes.filter((c) => c.change === 'added' && c.details?.startsWith('converted now')).length;
+    if (flag('show')) for (const c of r.changes) console.log(`  ${c.change.padEnd(21)} ${c.testCaseId.padEnd(8)} ${c.title}${c.details ? `  - ${c.details}` : ''}`);
+    if (!r.changes.length) console.log(`\n${r.scope}: no changes in Testiny since the last pull`);
+    else
+      console.log(
+        `\n${r.scope}: ${newCount} new, ${changed} changed, ${n('removed in Testiny')} removed in Testiny -> ${r.added.length + r.updated.length} written to the workbook${retried ? ` (${retried} converted now that could not be before)` : ''}, ${notConv} not convertible`,
+      );
+    for (const s2 of r.skipped) console.log(`WARNING not written: ${s2.testCaseId} - ${s2.reason}`);
     printAi(r.ai);
-    console.log(`Workbook updated: ${r.file}\nBackup of the previous version: ${r.backup}`);
-    if (r.excelList) console.log(`GameTest check: ${r.excelList.ok ? 'OK' : 'FAILED'} (${r.excelList.tests} enabled tests)`);
-    if (flag('run') && r.excelList?.ok !== false) runInGameTest(r.file);
-    else console.log(`Run it (in GameTest): ${r.runCommand}`);
+    console.log(`Workbook:  ${r.file}`);
+    console.log(`           ${r.excelList ? `GameTest check ${r.excelList.ok ? 'OK' : 'FAILED'} (${r.excelList.tests} enabled tests) - ` : ''}what changed: Changes sheet; previous version in backups\\`);
+    if (flag('run') && r.excelList?.ok !== false) return runInGameTest(r.file);
+    printNext([
+      ['Run it (in GameTest)', r.runCommand],
+      ['Case by case details', 'add --show'],
+    ]);
     return;
   }
   if (sub === 'status') {
@@ -227,18 +260,19 @@ async function main() {
     ai: aiFlag(),
   });
   r.warnings.forEach((w) => console.warn(`WARNING ${w}`));
-  for (const c of r.cases) printCase(c, flag('show'));
-  console.log(`\n${r.cases.length} cases: ${r.counts.AUTO} AUTO, ${r.counts.PARTIAL} PARTIAL, ${r.counts.MANUAL} MANUAL`);
+  if (flag('show')) for (const c of r.cases) printCase(c, true);
+  console.log(`\n${r.scope}: ${r.cases.length} cases -> ${r.counts.AUTO} AUTO, ${r.counts.PARTIAL} PARTIAL, ${r.counts.MANUAL} MANUAL`);
   printAi(r.ai);
-  if (r.workbook) console.log(`New workbook (scope "${r.scope}"): ${r.workbook}  (${r.written.length} cases written)`);
-  else if (!flag('no-write')) console.log('No workbook written (no case was fully converted).');
-  for (const s of r.skipped) console.log(`  not written: ${s.testCaseId} - ${s.reason}`);
-  if (r.excelList) {
-    console.log(`GameTest excel:list: ${r.excelList.ok ? 'OK' : 'FAILED'} (${r.excelList.tests} enabled tests listed)`);
-    if (!r.excelList.ok) console.log(r.excelList.output.split('\n').slice(-25).join('\n'));
+  for (const s2 of r.skipped) console.log(`WARNING not written: ${s2.testCaseId} - ${s2.reason}`);
+  if (!r.workbook) {
+    console.log(flag('no-write') ? 'Nothing written (--no-write).' : 'No workbook written (no case was fully converted).');
+    return;
   }
-  if (r.report) console.log(`Coverage report: ${r.report}`);
-  if (r.runCommand) console.log(`\nRun it in GameTest (from the GameTest folder):\n  ${r.runCommand}`);
+  console.log(`Workbook:  ${r.workbook}`);
+  console.log(`           ${r.written.length} cases written${r.excelList ? ` - GameTest check ${r.excelList.ok ? 'OK' : 'FAILED'}` : ''}`);
+  if (r.excelList && !r.excelList.ok) console.log(r.excelList.output.split('\n').slice(-25).join('\n'));
+  if (r.report) console.log(`Report:    ${r.report}  (why cases are PARTIAL / MANUAL)`);
+  if (r.runCommand) printNext([['Run it (in GameTest)', r.runCommand], ['Case by case details', 'add --show']]);
   if (r.excelList && !r.excelList.ok) process.exitCode = 1;
 }
 

@@ -59,11 +59,24 @@ export function testinyKey(): string {
 }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, attempt = 0): Promise<T> {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: { 'X-Api-Key': testinyKey(), 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers: { 'X-Api-Key': testinyKey(), 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (e) {
+    // connection dropped / timed out (seen as "fetch failed"): try again a few times before giving up
+    if (attempt < 3) {
+      if (attempt === 0) console.log('  Testiny did not answer - trying again ...');
+      await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+      return call<T>(method, path, body, attempt + 1);
+    }
+    const cause = (e as { cause?: { code?: string } }).cause?.code;
+    throw new Error(`Cannot reach Testiny (${cause ?? (e as Error).message}) after 4 tries - check the internet / VPN and run the command again`);
+  }
   if (res.status === 429 && attempt < 5) {
     // rate limit: back off and retry (Testiny: 1100 reads / minute)
     await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));

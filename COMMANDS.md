@@ -62,6 +62,11 @@ The local rules always convert first. **If they fully convert less than 60% of a
 | See the AI candidate rules | `npm run learn -- list` |
 | QA approves / removes one | `npm run learn -- approve ai-1234abcd` / `npm run learn -- reject ai-1234abcd` |
 
+- **On `update`** the AI starts by itself for every new or changed case the local rules could not convert, whatever the
+  folder's %. A case the AI already answered is not sent again until its text changes in Testiny (`--ai` sends it anyway).
+- The console shows the AI's effort in one line, e.g.
+  `AI step:   local rules 58% (below 60%) -> AI converted 3 of 10 -> now 71% fully automated (+13%)`.
+  Per-case details: add `--show` (they are also in the coverage report / Changes sheet).
 - Without a key nothing is called: the report's **AI** sheet lists the cases that would go to the AI.
 - A key that is not a Claude key (Claude keys start with `sk-ant-`) is named in the message, and the AI step stops after
   the first bad-key answer. After adding or changing the key, open a **new terminal**.

@@ -28,6 +28,8 @@ export interface SyncCase {
   modifiedAt: string;
   status: string;
   inWorkbook: boolean;
+  /** text fingerprint the AI already answered (update does not send the same text again) */
+  aiTried?: string;
 }
 
 export interface SyncState {
@@ -94,7 +96,7 @@ export async function convertFolder(folder: string, opts: FolderOptions = {}): P
       cases: Object.fromEntries(
         r.cases.map((c) => [
           c.manualId,
-          { testCaseId: c.testCaseId, title: c.title, hash: hashes.get(c.manualId)!.hash, modifiedAt: hashes.get(c.manualId)!.modifiedAt, status: c.status, inWorkbook: r.written.includes(c.testCaseId) },
+          { testCaseId: c.testCaseId, title: c.title, hash: hashes.get(c.manualId)!.hash, modifiedAt: hashes.get(c.manualId)!.modifiedAt, status: c.status, inWorkbook: r.written.includes(c.testCaseId), aiTried: r.ai?.answered.includes(c.manualId) ? hashes.get(c.manualId)!.hash : undefined },
         ]),
       ),
     };
@@ -136,10 +138,20 @@ export async function updateFolder(folder: string, opts: FolderOptions = {}): Pr
   // AI step for the new / changed cases, when the WHOLE folder is below the threshold (or --ai)
   const freshIds = new Set(fresh.map((m) => m.id));
   const autoKept = Object.entries(state.cases).filter(([id, sc]) => !freshIds.has(id) && manual.some((m) => m.id === id) && sc.status === 'AUTO').length;
-  const overall = manual.length ? Math.round(((autoKept + first.filter((c) => c.status === 'AUTO').length) / manual.length) * 100) : 100;
-  const wantAi = opts.ai === true || (opts.ai !== false && overall < Number(settings().ai?.convertBelowPercent ?? 60));
-  const { cases, ai } = await aiConvert(fresh, first, { ...opts, force: wantAi, skip: !wantAi, folderPercent: overall });
+  const folderPct = (list: ConvertedCase[]) => (manual.length ? Math.round(((autoKept + list.filter((c) => c.status === 'AUTO').length) / manual.length) * 100) : 100);
+  const overall = folderPct(first);
+  // AI on update: every new / changed case the local rules could not convert goes to the AI automatically (whatever the
+  // folder %). A case the AI already answered is not sent again while its text is unchanged (--ai sends it anyway).
+  const aiIds = new Set(
+    first
+      .filter((c) => c.status !== 'AUTO')
+      .filter((c) => opts.ai === true || state.cases[c.manualId]?.aiTried !== hashes.get(c.manualId)!.hash)
+      .map((c) => c.manualId),
+  );
+  const wantAi = opts.ai !== false && aiIds.size > 0;
+  const { cases, ai } = await aiConvert(fresh, first, { ...opts, force: wantAi, skip: !wantAi, folderPercent: overall, onlyIds: aiIds, reason: 'update' });
   ai.autoPercent = overall;
+  ai.afterPercent = folderPct(cases);
   const changes: Change[] = [];
   const upsert: ConvertedCase[] = [];
   const retire: { testCaseId: string; reason: string }[] = [];
@@ -177,6 +189,8 @@ export async function updateFolder(folder: string, opts: FolderOptions = {}): Pr
       modifiedAt: hashes.get(c.manualId)!.modifiedAt,
       status: c.status,
       inWorkbook: res.added.includes(c.testCaseId) || res.updated.includes(c.testCaseId) || (state.cases[c.manualId]?.inWorkbook ?? false),
+      // the AI answered this exact text: do not send it again until it changes in Testiny
+      aiTried: ai.answered.includes(c.manualId) ? hashes.get(c.manualId)!.hash : state.cases[c.manualId]?.aiTried,
     };
   for (const id of Object.keys(state.cases)) if (!present.has(id)) delete state.cases[id];
   state.pulledAt = new Date().toISOString();
