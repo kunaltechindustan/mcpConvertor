@@ -1,0 +1,34 @@
+{
+  "name": "mcp-test-convertor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Converts plain-English manual test cases (Testiny exports) into GameTest MainSheet step rows. CLI + MCP server.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "mcp-test-convertor": "src/cli.ts"
+  },
+  "scripts": {
+    "convert": "node src/cli.ts convert",
+    "cases": "node src/cli.ts cases",
+    "vocab": "node src/cli.ts vocab",
+    "testiny": "node src/cli.ts testiny",
+    "heal": "node src/cli.ts heal",
+    "learn": "node src/cli.ts learn",
+    "mcp": "node src/mcp/server.ts",
+    "test": "node --test test/",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "exceljs": "^4.4.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

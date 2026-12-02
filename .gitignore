@@ -1,0 +1,30 @@
+# ---- dependencies
+node_modules/
+
+# ---- secrets: never commit (keys live in Windows user variables: TESTINY_API_KEY, ANTHROPIC_API_KEY)
+.env
+.env.*
+!.env.example
+
+# ---- converted workbooks, reports, backups, heal reports (made per run)
+output/
+
+# ---- Office lock files, OS and editor files
+~$*
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Claude Code: per-machine settings
+.claude/settings.local.json
+
+# ---- logs
+*.log
+npm-debug.log*
+
+# Note: rules/ is committed on purpose - learned.yaml, ai-candidates.yaml, heals.yaml and proven.json are what the
+# local MCP has learned; committing them shares that learning with every machine.

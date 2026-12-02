@@ -1,0 +1,58 @@
+{
+  "observe-board|spin": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-278"
+    ]
+  },
+  "all-control-buttons|assert": {
+    "passes": 8,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-279"
+    ]
+  },
+  "all-control-buttons|mouseclick": {
+    "passes": 4,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-279"
+    ]
+  },
+  "all-control-buttons|spin": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-279"
+    ]
+  },
+  "initial-balance|assert": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-285"
+    ]
+  },
+  "default-bet-configured|assert": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-286"
+    ]
+  },
+  "start-spin-seeded|mouseclick": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-294"
+    ]
+  },
+  "refresh-mid-round|reload": {
+    "passes": 1,
+    "lastPass": "2026-12-01",
+    "cases": [
+      "TC-294"
+    ]
+  }
+}

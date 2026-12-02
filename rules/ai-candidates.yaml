@@ -1,0 +1,4 @@
+# Rules the AI proposed that fully converted a case (checked against GameTest's vocabulary, no invented values).
+# The converter already uses them (no AI needed next time). They move to learned.yaml once their steps PASS in a run
+# (npm run learn / npm run heal) or when QA approves: npm run learn -- approve <id>.  Remove one: npm run learn -- reject <id>
+rules: []

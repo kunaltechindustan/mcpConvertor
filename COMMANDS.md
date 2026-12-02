@@ -1,0 +1,212 @@
+# MCPTestConvertor: commands
+
+Every command runs in a terminal (PowerShell) **inside the MCPTestConvertor folder**, unless it says "in GameTest".
+
+```powershell
+cd C:\My_Project\PlayWright\MCPTestConvertor
+```
+
+Each conversion makes **one new Excel file** for that scope, in
+`output\<scope>\<scope>-<date-time>.xlsx`, with a coverage report next to it (`...-coverage.xlsx`).
+Nothing is merged and nothing is overwritten. GameTest's own workbook is never touched.
+
+---
+
+## Testiny (main way): one game folder at a time
+
+Needs the Windows user variable `TESTINY_API_KEY` (System > Environment Variables > User variables). Open a new terminal after setting it.
+
+| What | Command |
+|---|---|
+| See the game folders and how many cases each has | `npm run testiny -- folders` |
+| Convert a game folder (subfolders included) into a new workbook | `npm run testiny -- convert "Last One Standing"` |
+| Convert and run it in GameTest straight away | `npm run testiny -- convert "Last One Standing" --run --headed` |
+| What changed in Testiny since the last pull, last run result | `npm run testiny -- status "Last One Standing"` |
+| Bring Testiny changes in (only new / changed cases; same workbook) | `npm run testiny -- update "Last One Standing"` |
+| Update and run | `npm run testiny -- update "Last One Standing" --run` |
+| Also write PARTIAL cases | add `--include-partial` |
+| Run random pattern cases several times | add `--run --repeat 3` |
+
+- Cases are named like in Testiny: **TC-292**. The workbook is `output\last-one-standing\last-one-standing-<date-time>.xlsx`.
+- `update` keeps the same file: a backup of the previous version goes to `backups\`, a **Changes** sheet lists what happened
+  (added / changed / removed in Testiny / now partial). Removed cases are switched off, never deleted. QA's own edits on
+  unchanged cases (e.g. Enabled) are kept. A case only counts as "changed" when its text changed in Testiny.
+- **Long cases** (more than 10 min, e.g. "every symbol 3 in a row" = up to 800 spins) are written **switched off**, tagged
+  `long`, with **EstimatedMin** and a note. Set `Enabled = 1` to run one; its time limit is raised to fit. The limit is
+  `longCaseMinutes` in `config\settings.yaml`.
+- **Random pattern cases** ("set autoplay till 70 and observe the pattern"): autoplay runs, then every round's board and
+  payout is checked against the paytable; any wrong pay is in the Rounds sheet with its board and a screenshot.
+
+## AI conversion and learning (the local MCP learns)
+
+The local rules always convert first. **If they fully convert less than 60% of a folder** (`ai.convertBelowPercent` in
+`config\settings.yaml`), the AI gets the PARTIAL / MANUAL cases (needs the Windows user variable `ANTHROPIC_API_KEY`):
+
+1. For each phrase the rules could not convert, the AI proposes a phrase rule (rows in GameTest's vocabulary) or says why it
+   is manual.
+2. Every proposal is checked: GameTest's vocabulary, and **no invented expected values** (a number in Value must be written in
+   the case or come from `config\games.yaml`).
+3. The case is converted again with the proposals; only if it becomes fully converted are they kept, in
+   `rules\ai-candidates.yaml`. **The next conversion uses them without AI.** Those cases are tagged `ai`.
+4. A candidate moves to `rules\learned.yaml` once its steps **pass** in a GameTest run (`npm run learn` or `npm run heal`), or
+   when QA approves it.
+
+| What | Command |
+|---|---|
+| Normal: AI only below 60% | `npm run testiny -- convert "Last One Standing"` (the line "AI step: ..." says what happened) |
+| Always use the AI / never | add `--ai` / `--no-ai` |
+| Learn from the latest run (proven rules, AI candidates -> learned) | `npm run learn -- "Last One Standing"` |
+| See the AI candidate rules | `npm run learn -- list` |
+| QA approves / removes one | `npm run learn -- approve ai-1234abcd` / `npm run learn -- reject ai-1234abcd` |
+
+- Without a key nothing is called: the report's **AI** sheet lists the cases that would go to the AI.
+- **Which AI:** Claude when `ANTHROPIC_API_KEY` is set; otherwise the free **Groq demo key** (Windows user variable
+  `groq_demo_key`, model `ai.groqModel` = `openai/gpt-oss-120b`). Force one with `ai.provider: anthropic | groq` in
+  `config\settings.yaml`. The "AI step" line shows which one ran.
+- Groq free tier: about 1,000 requests a day and 8,000 tokens a minute (one case uses about 2,500). When the minute's limit is
+  reached the converter waits and tries again ("Groq rate limit - waiting ..."), so a big folder takes a few minutes.
+- `--no-write` (preview) never calls the AI unless you add `--ai`. At most `ai.maxCasesPerRun` (40) cases per run.
+
+## After a run with failures: heal (built to find real bugs)
+
+```powershell
+npm run heal -- "Last One Standing"
+```
+```powershell
+npm run heal -- "Last One Standing" --rerun
+```
+
+The healer reads the latest GameTest run of that workbook and sorts every failed step:
+
+| Verdict | Meaning | Healed? |
+|---|---|---|
+| **POSSIBLE GAME BUG** | a check failed (balance, win, paytable, popup ...) | **never** - verify manually |
+| **PROVEN STEP FAILED** | the step's rule passed in earlier runs, so the automation works: likely the game | **never** - verify manually |
+| **HEAL PROPOSED** | the step comes from a **new** rule (new vocabulary / feature, never passed yet) and failed on HOW it acts | yes, with `--rerun` |
+| HEALED / HEAL DID NOT HELP | result of the rerun | |
+
+- A heal may only change **how** a step acts (Target, X/Y, Key, DurationMs, or a wait before it), **never** Assert,
+  Value or Text. This is enforced in code.
+- `--rerun` runs only the healed cases again; heals that pass are applied to the workbook (backup first) and saved in
+  `rules\heals.yaml`, so the next conversion includes them (the local MCP learned them). Passing steps mark their
+  rules as proven (`rules\proven.json`).
+- Order: the **AI healer first** when `ANTHROPIC_API_KEY` is set (`ai:` in `config\settings.yaml`), otherwise the local
+  healer. Report: `output\<scope>\heal\heal-report-<date-time>.xlsx`.
+
+From Claude Code (MCP): *"List the Testiny folders"*, *"Convert the Last One Standing folder"*, *"Update Last One
+Standing from Testiny"*, *"What's the status of Last One Standing?"*, *"Heal the failures of the last run"*.
+
+---
+
+## Convert a manual test-case Excel
+
+| What | Command |
+|---|---|
+| Convert a whole file (scope name = file name) | `npm run convert -- "C:\Users\Kunal\Downloads\Testiny-Export.xlsx"` |
+| Give the scope a name (folder + file name) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --name "Sol Reactor control panel"` |
+| Only some cases | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --ids 2808,4391` |
+| Everything except some cases (e.g. already run) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --exclude-ids 2808,4391` |
+| Use a game other than the one in the Testiny folder | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --game GOLDEN_BOOT_ALPHA --name "Golden Boot control panel"` |
+| Also write PARTIAL cases (QA finishes them in Excel) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --include-partial` |
+| Write the new cases OFF (Enabled = 0) so QA reviews them first | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --disable` |
+| Just look, write no files | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --no-write` |
+| Skip GameTest's check of the new file (faster) | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --no-check` |
+| Print the rows made for every case | `npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --no-write --show` |
+
+Options can be combined:
+
+```powershell
+npm run convert -- samples\testiny-sol-reactor-control-panel.xlsx --name "Sol Reactor turbo" --ids 2834,2835,2836,2837
+```
+
+Notes:
+- Paths with spaces need `"quotes"`. IDs can be written `2808` or `T2808`.
+- Converted cases are called `T` + Testiny ID (2808 → `T2808`). They are **on** (Enabled = 1, ready to run) unless you use `--disable`.
+  The default is `newCasesEnabled` in `config\settings.yaml`.
+- At the end it prints the new file, the coverage report and the GameTest command to run it.
+
+## Other commands
+
+| What | Command |
+|---|---|
+| List the cases in a manual Excel (ID, title, number of steps) | `npm run cases -- samples\testiny-sol-reactor-control-panel.xlsx` |
+| Show GameTest's vocabulary (actions, checks, buttons) | `npm run vocab` |
+| Run the converter's own tests | `npm test` |
+| Check the code for type errors | `npm run typecheck` |
+| Refresh GameTest's vocabulary after GameTest changes (in GameTest) | `npm run vocab:export` |
+| Rebuild GameTest's empty template (in GameTest) | `npm run workbook:template` |
+
+## Run the new file in GameTest
+
+Go to GameTest first:
+
+```powershell
+cd C:\My_Project\PlayWright\GameTest
+```
+
+| What | Command |
+|---|---|
+| Run all enabled cases in the file | `npm run suite -- "C:\My_Project\PlayWright\MCPTestConvertor\output\sol-reactor-control-panel\sol-reactor-control-panel-2026-11-30-11-30-00.xlsx"` |
+| Watch it in a visible browser | `npm run suite -- "<file>.xlsx" --headed` |
+| Only some cases | `npm run suite -- "<file>.xlsx" --cases T2808,T4391` |
+| Only one browser (ID from the BrowserConfig sheet) | `npm run suite -- "<file>.xlsx" --browsers EDGE_01` |
+| All together | `npm run suite -- "<file>.xlsx" --headed --cases T2808 --browsers EDGE_01` |
+
+Results: `GameTest\results\<date-time>\Results.xlsx` (Summary + Steps sheets). Open the latest HTML report with `npm run excel:report`.
+If the login has expired, sign in again yourself with `npm run auth`.
+
+## Win tracking (paytable / pattern checks)
+
+GameTest reads every round from the game server (board, win lines, scatters, free spins) and checks it against the
+game's rules in two sheets of its workbook: **Paytable** (symbol, pay × bet for 3 / 4 / 5 in a row) and **GameRules**
+(grid, scatter, trigger, anticipation, max win ...). Pay = paytable value × bet: 3 × J = 0.5 → $0.50 at $1, $5.00 at $10.
+
+| What | Where / command |
+|---|---|
+| Add a game's paytable and rules | GameTest `Paytable` + `GameRules` sheets (Help sheet explains every rule). Example script: `node scripts\add-last-man-standing.cjs` (in GameTest) |
+| Steps that use it | `Spin`, `SpinMany` (Text = spins), `SpinUntil` (Target = scatters=2, win, nowin, trigger, anticipation, line:9x3, cover:3 ...), `BuyBonus` (Target = draw ...), `Replay` (Target = mode, Text = event ID or event@amount), with `Assert winRules` |
+| Rare outcomes (4-5 scatters, Gold 5 in a row, max win) | `Replay | <mode> | Text <event>`: plays a stored round of the game (studio Replay menu, events 0-150000) and checks it. Ask the math team for event IDs |
+| Bonus that waits for the player | GameRules `ContinueKey` (Last Man Standing: `Space` presses FIRE in the draw) |
+| After a change in GameTest | `npm run vocab:export` and `npm run workbook:template` (in GameTest), then convert again |
+| Results | `Results.xlsx`: **Rounds** sheet (every board, win line, expected vs server vs screen) and **Coverage** sheet (which symbol × in-a-row was seen and paid right) |
+
+"Force X" in a manual case becomes "spin until X" (wins and scatters cannot be forced). The spin budgets are in
+`config\games.yaml` → `spinDefaults` (spinBudget, rareBudget, manySpins, coverSpins). Long cases may need a bigger
+Settings > `TestTimeoutMin` in GameTest.
+
+## Using it from Claude Code (MCP tools)
+
+Open Claude Code in the MCPTestConvertor folder (`.mcp.json` connects the tools), then just type things like:
+
+- *"Convert samples/testiny-sol-reactor-control-panel.xlsx as scope 'Sol Reactor control panel' and write the new workbook."*
+- *"Convert C:\Users\Kunal\Downloads\Autoplay.xlsx without writing anything and tell me which cases are PARTIAL and why."*
+- *"Make a workbook for scope 'Sol Reactor bets' with only cases 2825, 2828, 2829."*
+- *"Convert it as scope 'Sol Reactor autoplay' but keep the cases switched off, I want to review them first."*
+- *"Convert the file again but leave out 2808 and 4391, they already ran."*
+- *"Convert this case: title 'Open game in fullscreen and spin', expected 'Spin works in fullscreen', game SOL_REACTOR_BETA."*
+- *"What actions and checks does GameTest have for the autoplay button?"*
+
+**Finishing PARTIAL cases (Claude helps, QA decides):**
+1. *"Help me finish the PARTIAL cases in samples/testiny-sol-reactor-control-panel.xlsx."*
+   Claude suggests rows for each unconverted phrase, using only GameTest names, and checks them with `validate_rows`.
+2. Check the suggestion. Say what to change, or *"OK for T2809"*.
+3. *"Write scope 'Sol Reactor control panel' with T2809 using those rows."* → a new workbook with your approved rows.
+
+**Teaching it (so next time it works without AI): the save_rule flow**
+1. After you approve a mapping: *"Save that as a rule: 'menu panel opens' = check popup MENU."*
+2. Claude calls `save_rule`, checks the rows and adds the rule to `rules/learned.yaml`.
+3. The next conversion converts that wording by rules alone. To undo, delete the rule from `rules/learned.yaml`.
+
+Claude never invents expected values (balance, bet, win). If a value is not in the case, the config or an earlier step,
+the case stays PARTIAL.
+
+## Typical scope workflow
+
+1. **Convert the scope** (one manual Excel = one scope):
+   `npm run convert -- "C:\Users\Kunal\Downloads\Sol Reactor autoplay.xlsx" --name "Sol Reactor autoplay"`
+2. **Review in Excel**: open the new file in `output\sol-reactor-autoplay\`, read the `-coverage.xlsx` next to it
+   (why cases are PARTIAL/MANUAL). The cases are on: set `Enabled = 0` on the TestCases sheet for any you
+   don't want to run (or convert with `--disable` and switch on only the ones you have checked).
+3. **Run it in GameTest**: `npm run suite -- "<new file>.xlsx" --headed`
+4. **Read the results**: `GameTest\results\<date-time>\Results.xlsx`.
+5. Next time, skip what already ran: convert again with `--exclude-ids ...`. That makes another new dated file.

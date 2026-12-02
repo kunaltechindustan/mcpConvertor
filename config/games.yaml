@@ -1,0 +1,43 @@
+# Which GameTest game a Testiny folder belongs to, plus test values the converter may CHOOSE as inputs.
+# Values here are inputs (what to click/select), never invented expected results.
+games:
+  - folderMatch: "Sol Reactor"       # text found in the Testiny "Folder" column
+    gameId: SOL_REACTOR_BETA
+    defaultBet: 1                    # bet shown when the game opens
+    pickBet: 2                       # bet to select when a case says "select a bet value"
+    minBet: null                     # fill in to convert "at minimum bet" cases
+    maxBet: null                     # fill in to convert "at maximum bet" cases
+    autoplayCount: 10                # count to pick when a case says "start autoplay"
+  - folderMatch: "Golden Boot"
+    gameId: GOLDEN_BOOT_ALPHA
+    defaultBet: 1
+    pickBet: 2
+    minBet: null
+    maxBet: null
+    autoplayCount: 10
+  - folderMatch: "Last One Standing"  # Testiny folder "🤠 Last One Standing > Base Game"
+    gameId: LAST_MAN_STANDING        # win rules: GameTest Paytable + GameRules sheets
+    defaultBet: 1
+    pickBet: 2
+    minBet: 0.01
+    maxBet: 1000
+    autoplayCount: 10
+  - folderMatch: "Last Man Standing"
+    gameId: LAST_MAN_STANDING
+    defaultBet: 1
+    pickBet: 2
+    minBet: 0.01
+    maxBet: 1000
+    autoplayCount: 10
+
+# Spin budgets for win-tracking cases (SpinMany / SpinUntil), used by every game unless a game sets its own:
+#   spinBudget   most spins to wait for something common (a win, 2 scatters, anticipation)
+#   rareBudget   most spins to wait for something rare (3 scatters = the feature)
+#   manySpins    spins for "check every round" cases (left to right, no scatter substitution ...)
+#   coverSpins   most spins for "every symbol pays 3 in a row" (cover:3)
+spinDefaults:
+  spinBudget: 300
+  rareBudget: 600
+  manySpins: 100
+  coverSpins: 800
+  randomSpins: 70       # autoplay count for "observe patterns during autoplay" cases

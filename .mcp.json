@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mcp-test-convertor": {
+      "command": "node",
+      "args": ["C:\\My_Project\\PlayWright\\MCPTestConvertor\\src\\mcp\\server.ts"],
+      "env": { "GAMETEST_PATH": "C:\\My_Project\\PlayWright\\GameTest" }
+    }
+  }
+}

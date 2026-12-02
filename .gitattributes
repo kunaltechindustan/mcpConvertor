@@ -1,0 +1,14 @@
+# Line endings: Git decides per OS for text files
+* text=auto
+
+# Office files, images and PDFs are binary (never merged or converted)
+*.xlsx binary
+*.xlsm binary
+*.docx binary
+*.pptx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.pdf binary

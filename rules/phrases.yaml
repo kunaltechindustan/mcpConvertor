@@ -1,0 +1,615 @@
+# Phrase rules: plain-English phrase -> GameTest MainSheet rows.
+#
+# kind:     action  (title/steps: something QA does)          -> rows with an Action
+#           check   (expected result, or "... visible" titles)  -> rows with Assert/Value (merged into the previous action row)
+#           context (setup said anywhere, e.g. "during autoplay") -> rows placed before the actions
+#           manual  (cannot be automated today)                 -> reason + gap; never guessed
+#           ignore  (wording with nothing to do/check)
+# match:    regexes (case-insensitive) with placeholders:
+#           {button} {button2}  game button (synonyms.yaml > buttons)   {popup}  popup name (synonyms > popups)
+#           {speed} {speed2}    turbo level (synonyms > speeds)         {n} {n2} a number
+# rows:     MainSheet cells. Values may use {placeholder}, {game.<key>} (config/games.yaml, Games sheet),
+#           {state.bet|turbo|autoplay|button}, {prev.bet}; "a|b" inside braces = first one that is known.
+#           if: "x != y"  -> row only when true (after filling placeholders)
+# priority: higher wins when two rules match the same words (default 0); otherwise the longer match wins.
+# Expected values come only from the case, the game config or earlier steps - never made up.
+
+rules:
+  # ---------- context ----------
+  - id: ctx-during-autoplay
+    kind: context
+    match: ["during (an )?(active |running )?autoplay"]
+    rows: [{ Action: StartAutoplay, Text: "{game.autoplayCount}", Assert: autoplayCounter, Value: ">0" }]
+  - id: ctx-during-spin
+    kind: context
+    match: ["during (the )?(current |active )?spin( in progress)?", "during (an )?active spin"]
+    rows: [{ Action: MouseClick, Target: spin }]
+  - id: ctx-min-bet
+    kind: context
+    match: ["at (the )?minimum bet( value)?"]
+    rows: [{ Action: SelectBet, Text: "{game.minBet}", Assert: BET, Value: "{game.minBet}" }]
+  - id: ctx-max-bet
+    kind: context
+    match: ["at (the )?maximum bet( value)?"]
+    rows: [{ Action: SelectBet, Text: "{game.maxBet}", Assert: BET, Value: "{game.maxBet}" }]
+
+  # ---------- actions ----------
+  - id: open-game
+    kind: action
+    match: ["(open|launch|start|load) (the )?game( for the first time)?", "game started first time", "when game started"]
+    rows: []                       # OpenGame is always step 1
+  - id: turbo-from-to
+    kind: action
+    priority: 5
+    match: ["(tap|click|press) {button}( at {speed2})? \\((speed )?{speed} → (speed )?{speed3}\\)",
+            "(tap|click|press) {button} at {speed} \\(cycles back to {speed3}\\)"]
+    rows:
+      - { Action: SetTurbo, Text: "{speed}", if: "{speed} != {state.turbo}" }
+      - { Action: MouseClick, Target: turbo, Assert: turbo, Value: "{speed3}" }
+  - id: enable-turbo
+    kind: action
+    match: ["(enable|turn on|activate) turbo"]
+    rows: [{ Action: SetTurbo, Text: "2", Assert: turbo, Value: "2" }]
+    note: "Turbo level 2 chosen for 'enable turbo'"
+  - id: select-bet-from-popup
+    kind: action
+    priority: 5
+    match: ["select (a )?bet( value| amount)?( from (the )?popup)?"]
+    rows:
+      - { Action: MouseClick, Target: betValue, Assert: popup, Value: BET MENU }
+      - { Action: SelectBet, Text: "{game.pickBet}" }
+    note: "Bet {game.pickBet} chosen (config/games.yaml pickBet)"
+  - id: select-bet-n
+    kind: action
+    priority: 6
+    match: ["(select|pick|choose|set) (the )?bet (to |of )?\\$?{n}"]
+    rows: [{ Action: SelectBet, Text: "{n}", Assert: BET, Value: "{n}" }]
+  - id: minus-once
+    kind: action
+    priority: 5
+    match: ["(tap|click|press) (the )?(- |minus )(button )?once"]
+    rows:
+      - { Action: SelectBet, Text: "{game.pickBet}", if: "{state.bet} == {game.defaultBet}" }
+      - { Action: MouseClick, Target: minus }
+    note: "Bet {game.pickBet} selected first so - has room to go down"
+  - id: click-rapidly
+    kind: action
+    priority: 5
+    match: ["(tap|click|press) {button} rapidly( multiple times)?"]
+    rows:
+      - { Action: MouseClick, Target: "{button}" }
+      - { Action: MouseClick, Target: "{button}" }
+      - { Action: MouseClick, Target: "{button}" }
+  - id: tap-info
+    kind: action
+    priority: 5
+    match: ["(tap|click|press|open)( on)? (the )?info( option)?"]
+    rows:
+      - { Action: MouseClick, Target: menu, Assert: popup, Value: MENU }
+      - { Action: MouseClick, Target: "text:INFO" }
+    note: "Info opened via menu > text:INFO (check the label in the pilot run)"
+  - id: click-button
+    kind: action
+    match: ["(tap|click|press|select)( on)?( the)? {button}( once)?( when clicked)?",
+            "{button} (option )?(changes|is changed) to cross when clicked"]
+    rows: [{ Action: MouseClick, Target: "{button}" }]
+  - id: hover-button
+    kind: action
+    match: ["hover( on| over)?( the)? {button}"]
+    rows: [{ Action: Hover, Target: "{button}" }]
+  - id: space-bar
+    kind: action
+    match: ["(click|press|hit|tap)( on)? (the )?space( ?bar)?( key)?( multiple times)?"]
+    rows:
+      - { Action: MouseClick, X: "3%", Y: "35%", Description: "Focus game (click background)" }
+      - { Action: KeyPress, Key: Space }
+  - id: reload
+    kind: action
+    match: ["(refresh|reload) (the )?(page|game|browser)"]
+    rows: [{ Action: Reload }]
+  - id: spin-round
+    kind: action
+    match: ["spin completes", "after (a |the )?(winning |losing )?spin", "(play|do) (a |one )?spin", "then spin$"]
+    rows: [{ Action: Spin }]
+    note: "Win/loss is not forced; balanceDelta checks the balance either way"
+  - id: start-autoplay
+    kind: action
+    match: ["select autoplay count( from (the )?popup)?", "autoplay runs", "start autoplay"]
+    rows: [{ Action: StartAutoplay, Text: "{game.autoplayCount}", Assert: autoplayCounter, Value: ">0" }]
+    note: "Autoplay {game.autoplayCount} chosen (config/games.yaml autoplayCount)"
+  - id: autoplay-to-zero
+    kind: action
+    priority: 5
+    match: ["autoplay reaches 0( remaining spins)?"]
+    rows:
+      - { Action: StartAutoplay, Text: "{game.autoplayCount}", Assert: autoplayCounter, Value: ">0" }
+      - { Action: WaitIdle, Target: spin, DurationMs: 300000 }
+  - id: play-window-fullscreen
+    kind: action
+    priority: 5
+    match: ["(open|show|put|play) (the )?game (in|to) full ?screen", "maximi[sz]e (the )?game", "(enter|go|switch to) full ?screen( mode)?"]
+    rows: [{ Action: PlayWindow, Target: Fullscreen, Assert: playWindow, Value: Fullscreen }]
+  - id: play-window-normal
+    kind: action
+    priority: 5
+    match: ["(exit|leave|close) full ?screen( mode)?", "(minimi[sz]e|restore) (the )?game( window)?", "back to (the )?normal (window|popup|view)"]
+    rows: [{ Action: PlayWindow, Target: Normal, Assert: playWindow, Value: Normal }]
+  - id: play-window-sidebar
+    kind: action
+    priority: 5
+    match: ["(show|open|display) (the )?(bets|guidelines|bets ?/ ?guidelines|bets and guidelines)? ?side ?bar"]
+    rows: [{ Action: PlayWindow, Target: Sidebar, Assert: playWindow, Value: Sidebar }]
+  - id: play-window-no-sidebar
+    kind: action
+    priority: 5
+    match: ["(hide|close|remove) (the )?(bets|guidelines|bets ?/ ?guidelines|bets and guidelines)? ?side ?bar"]
+    rows: [{ Action: PlayWindow, Target: NoSidebar, Assert: playWindow, Value: NoSidebar }]
+  - id: screen-size
+    kind: action
+    priority: 5
+    match: ["(switch|change|set|select|pick) (the )?(game )?screen( size)? (to |as )?{screen}", "(on|in) (the )?{screen} screen( size)?"]
+    rows: [{ Action: HtmlSelect, Target: Screen, Text: "{screen}", Assert: screen, Value: "{screen}" }]
+  - id: play-window-is
+    kind: check
+    match: ["(game )?(is |should be )?(shown |opened? )?in full ?screen", "full ?screen (mode )?(is )?(on|active|shown)"]
+    rows: [{ Assert: playWindow, Value: Fullscreen }]
+  - id: sidebar-is
+    kind: check
+    match: ["side ?bar (is |should be )?(shown|visible|open|displayed)"]
+    rows: [{ Assert: playWindow, Value: Sidebar }]
+  - id: view-button-idle
+    kind: check
+    match: ["(view|see) {button} in idle state"]
+    rows: [{ Assert: state, Target: "{button}", Value: normal }]
+  - id: change-bet-attempt
+    kind: ignore
+    match: ["attempt to change (the )?bet", "trigger bonus feature"]
+
+  # ---------- checks ----------
+  - id: default-bet-visible
+    kind: check
+    priority: 5
+    match: ["default bet amount( visible)?"]
+    rows:
+      - { Assert: state, Target: betValue, Value: visible }
+      - { Assert: BET, Value: "{game.defaultBet}" }
+  - id: default-balance
+    kind: check
+    priority: 5
+    match: ["default balance( should be)?( visible)?( there)?", "observe balance when game started first time"]
+    rows: [{ Assert: BALANCE, Value: "{game.startBalance}" }]
+  - id: button-visible
+    kind: check
+    match: ["{button}\\b.{0,25}?\\bvisible"]
+    rows: [{ Assert: state, Target: "{button}", Value: visible }]
+  - id: cross-shown
+    kind: check
+    match: ["(changes|changed|change) to cross", "(check )?(the )?cross icon( on it)?", "cross (icon |menu )?(is )?(shown|visible)"]
+    rows: [{ Assert: state, Target: menu, Value: "not:menu" }]
+  - id: popup-opens
+    kind: check
+    match: ["{popup} (opens|open|is shown|appears|is displayed)"]
+    rows: [{ Assert: popup, Value: "{popup}" }]
+  - id: popup-closes
+    kind: check
+    match: ["popup (closes|dismisses|is closed)", "popup closes"]
+    rows: [{ Assert: popup, Value: NONE }]
+  - id: hover-state
+    kind: check
+    match: ["{button} should have hover effect( on it)?", "(the )?button shows hover state", "should have hover effect( on it)?"]
+    rows: [{ Assert: state, Target: "{button|state.button}", Value: hover }]
+  - id: disabled-state
+    kind: check
+    match: ["{button} is disabled", "(the )?button shows disabled state"]
+    rows: [{ Assert: state, Target: "{button|state.button}", Value: disabled }]
+  - id: normal-state
+    kind: check
+    match: ["(the )?button shows normal/default appearance", "(the )?button (re-?enables and )?returns to (normal )?(idle|normal)( idle)?( state)?",
+            "(the )?button returns to idle( state)?", "(the )?icon returns to default state"]
+    rows:   # move the mouse off the button first, or it reads "hover" right after a click (pilot run 2026-11-27)
+      - { Action: Hover, X: "3%", Y: "35%", Description: "Move the mouse off the button" }
+      - { Assert: state, Target: "{state.button}", Value: normal }
+  - id: reels-start
+    kind: check
+    match: ["reels start spinning", "(click once on space ?bar )?(should )?start the spin"]
+    rows: [{ Assert: played, Value: ">=1" }]
+  - id: balance-delta
+    kind: check
+    match: ["balance updates correctly by adding win amount", "balance decreases by the bet amount( placed)?"]
+    rows: [{ Assert: balanceDelta }, { Assert: serverBalance }]
+  - id: balance-format
+    kind: check
+    match: ["balance always shows 2 decimal places", "balance (is )?(shown|displayed) with 2 decimals?"]
+    rows: [{ Assert: text, Value: "^\\$[\\d,]+\\.\\d{2}$" }]
+  - id: bet-updated
+    kind: check
+    match: ["bet updates to (the )?selected amount"]
+    rows: [{ Assert: BET, Value: "{state.bet}" }]
+  - id: bet-unchanged
+    kind: check
+    match: ["bet amount (remains|stays) unchanged", "bet amount should remain same( as of the bet applied)?"]
+    rows: [{ Assert: BET, Value: "{prev.bet|state.bet}" }]
+  # Pilot run 2026-11-27: while autoplay runs, GameTest reports autoplay / + / - / Buy Bonus as "not shown/clickable",
+  # not "disabled", so these checks can't be made yet. Kept PARTIAL (QA decision), with the GameTest gap.
+  - id: bet-blocked
+    kind: manual
+    match: ["bet change blocked"]
+    reason: "GameTest can't tell a disabled +/- from a hidden one during autoplay"
+    gap: "Assert state disabled for buttons that are not clickable (during autoplay)"
+  - id: disabled-during-autoplay
+    kind: manual
+    priority: 5
+    match: ["{button} is disabled during (an )?(active |running )?autoplay"]
+    reason: "GameTest can't tell a disabled button from a hidden one during autoplay"
+    gap: "Assert state disabled for buttons that are not clickable (during autoplay)"
+  - id: click-autoplay-during-autoplay
+    kind: action
+    priority: 6
+    match: ["(tap|click|press)( on)? (the )?autoplay( button)? during (an )?(active |running )?autoplay"]
+    rows: [{ Action: StartAutoplay, Text: "{game.autoplayCount}", Assert: autoplayCounter, Value: ">0" }]
+    partial: "The autoplay button is not clickable while autoplay runs (how does QA stop autoplay in this game?)"
+    gap: "Stop-autoplay target"
+  - id: bet-up
+    kind: check
+    match: ["bet amount increases( by one increment)?( as defined from stake rgs)?"]
+    rows: [{ Assert: BET, Value: ">{prev.bet}" }]
+  - id: bet-down
+    kind: check
+    match: ["bet amount decreases( by one increment)?"]
+    rows: [{ Assert: BET, Value: "<{prev.bet}" }]
+  - id: bet-min
+    kind: check
+    match: ["bet cannot go below minimum"]
+    rows: [{ Assert: BET, Value: "{game.minBet}" }]
+  - id: bet-max
+    kind: check
+    match: ["bet cannot exceed maximum"]
+    rows: [{ Assert: BET, Value: "{game.maxBet}" }]
+  - id: turbo-level
+    kind: check
+    match: ["speed (increases|increased)( further)?", "speed reaches maximum", "speed resets to normal", "(the )?speed should be at {speed}",
+            "fastest reel spin activated", "icon reflects (second|third|first) speed level"]
+    rows: [{ Assert: turbo, Value: "{speed|state.turbo}" }]
+  - id: autoplay-running
+    kind: check
+    match: ["autoplay starts( with selected count)?", "counter visible"]
+    rows: [{ Assert: autoplayCounter, Value: ">0" }]
+  - id: autoplay-counting
+    kind: check
+    match: ["counter decrements( by 1)?( after each completed spin)?"]
+    rows: [{ Assert: autoplayCounter, Value: "<{state.autoplay}" }]
+  - id: autoplay-stopped
+    kind: check
+    match: ["autoplay stops (automatically|immediately)", "autoplay does not start"]
+    rows: [{ Assert: autoplayCounter, Value: none }]
+
+  # ---------- win tracking: every round is read from the game server and checked against the game's
+  # Paytable / GameRules sheets in GameTest (Assert winRules). Wins and scatters cannot be forced, so
+  # "force X" becomes "spin until X happens" (SpinUntil, with a spin budget from config/games.yaml).
+  - id: observe-board
+    kind: action
+    priority: 4
+    match: ["observe (the )?(reel grid|reels|board|game board|grid)"]
+    rows: [{ Action: Spin, Assert: winRules }]
+    note: "One spin; the server board is checked against the game's grid (GameRules Grid)"
+  - id: grid-size
+    kind: check
+    priority: 4
+    match: ["(the )?board contains exactly {n} reels and {n2} rows( \\(\\d+ positions\\))?", "(renders|shows) a {n}x{n2} grid( with \\d+ symbol positions)?"]
+    rows: [{ Assert: winRules }]
+  - id: grid-cells
+    kind: check
+    match: ["no cell is missing, duplicated,? or overlapping"]
+    rows: [{ Assert: winRules }]
+    note: "Missing / duplicated cells are checked on the server board; overlap on screen is visual (see the screenshot)"
+  - id: all-control-buttons
+    kind: action
+    priority: 5
+    match: ["verify all (the )?control (panel )?buttons"]
+    rows:
+      - { Assert: state, Target: spin, Value: visible }
+      - { Assert: state, Target: menu, Value: visible }
+      - { Assert: state, Target: buyBonus, Value: visible }
+      - { Assert: state, Target: betValue, Value: visible }
+      - { Assert: state, Target: plus, Value: visible }
+      - { Assert: state, Target: minus, Value: visible }
+      - { Assert: state, Target: turbo, Value: visible }
+      - { Assert: state, Target: autoplay, Value: visible }
+      - { Action: MouseClick, Target: plus, Assert: BET, Value: ">{game.defaultBet}" }
+      - { Action: MouseClick, Target: minus, Assert: BET, Value: "{game.defaultBet}" }
+      - { Action: MouseClick, Target: menu, Assert: popup, Value: MENU }
+      - { Action: MouseClick, Target: menu, Assert: popup, Value: NONE }
+      - { Action: Spin, Assert: serverBalance }
+    note: "Usable = bet +/-, menu open/close and a spin work"
+  - id: buttons-usable
+    kind: ignore
+    match: ["buttons are visible and usable"]
+  - id: initial-balance
+    kind: check
+    priority: 5
+    match: ["verify (the )?initial balance", "matches (the )?stake[- ]?engine balance"]
+    rows: [{ Assert: serverBalance }]
+  - id: default-bet-configured
+    kind: check
+    priority: 5
+    match: ["verify (the )?default bet", "correct configured default"]
+    rows: [{ Assert: BET, Value: "{game.defaultBet}" }]
+  - id: two-scatters
+    kind: action
+    priority: 6
+    match: ["(spin with a reveal containing|force|trigger|land) (exactly )?(two|2) (sc |scatter )?(symbols?|scatters?)( in base)?( and finish (the )?(round|spin))?"]
+    rows: [{ Action: SpinUntil, Target: "scatters=2", Text: "{game.spinBudget}", Assert: winRules }]
+    note: "Spins until a board has exactly 2 scatters (max {game.spinBudget} spins); winRules checks the feature did not start"
+  - id: three-scatters
+    kind: action
+    priority: 6
+    match: ["(spin with a reveal containing|trigger a reveal with|force|trigger|land) (exactly )?(three|3) (sc |scatter )?(symbols?|scatters?)( in base)?"]
+    rows: [{ Action: SpinUntil, Target: "scatters=3", Text: "{game.rareBudget}", Assert: winRules, DurationMs: 300000 }]
+    note: "3 scatters are rare: spins until they land (max {game.rareBudget} spins, can take long - raise Settings TestTimeoutMin); BuyBonus or a Replay event is faster"
+  - id: zero-and-one-scatter
+    kind: action
+    priority: 6
+    match: ["force (0|zero) and (1|one) scatters?( in different rounds)?"]
+    rows:
+      - { Action: SpinUntil, Target: "scatters=0", Text: "{game.spinBudget}", Assert: winRules }
+      - { Action: SpinUntil, Target: "scatters=1", Text: "{game.spinBudget}", Assert: winRules }
+  - id: four-five-scatters
+    kind: manual
+    priority: 6
+    match: ["(repeat with|force|trigger) (exactly )?(4|5|four|five)( and (5|five))? scatters?( on separate outcomes)?"]
+    reason: "4 or 5 scatters almost never land in random spins"
+    gap: "Replay | <mode> | Text <event ID>: event IDs with 4 / 5 scatters from the math team"
+  - id: no-win-round
+    kind: action
+    priority: 6
+    match: ["force no-?win,? (with )?fewer than (3|three) scatters?( symbols)?"]
+    rows: [{ Action: SpinUntil, Target: nowin, Text: "{game.spinBudget}", Assert: winRules }]
+  - id: bet-debited-once
+    kind: check
+    match: ["bet (is )?debited once"]
+    rows: [{ Assert: balanceDelta }]
+  - id: no-credited-win
+    kind: check
+    match: ["no credited win", "no win (is )?(credited|paid)"]
+    rows: [{ Assert: roundWin, Value: "0" }]
+  - id: ready-state
+    kind: check
+    match: ["returns to (the )?ready state"]
+    rows:
+      - { Action: Hover, X: "3%", Y: "35%", Description: "Move the mouse off the button" }
+      - { Assert: state, Target: spin, Value: normal }
+  - id: scatter-no-substitute
+    kind: action
+    priority: 5
+    match: ["trigger a base-game result where sc could complete a paying line if it substituted", "(sc|scatter) (could|would) complete a (paying )?line"]
+    rows: [{ Action: SpinMany, Text: "{game.manySpins}", Assert: winRules }]
+    note: "{game.manySpins} spins: every win line is checked to hold no scatter in the base game"
+  - id: inspect-wins
+    kind: check
+    match: ["inspect wininfo and the payout", "inspect (the )?settlement"]
+    rows: [{ Assert: winRules }]
+  - id: rules-hold
+    kind: check
+    match: ["sc does not act as a wild in the base game", "substitution is limited to free spins", "no freespintrigger or drawstart event occurs",
+            "the round continues as a normal base-game spin", "(no |the )?shooting draw starts( exactly once)?", "no draw transition",
+            "\\d scatters trigger draw, \\d trigger loaded_draw,? and \\d trigger most_wanted", "freespintrigger reports the actual scattercount and positions",
+            "only qualifying contiguous left-to-right run from reel 1 is paid", "each pay matches p4 [345]oak column, multiplied by total bet",
+            "both start the draw exactly once", "no duplicate award"]
+    rows: [{ Assert: winRules }]
+  - id: anticipation
+    kind: action
+    priority: 5
+    match: ["(verify )?anticipation triggers after (two|2) scatters? lands?"]
+    rows: [{ Action: SpinUntil, Target: anticipation, Text: "{game.spinBudget}", Assert: winRules }]
+  - id: anticipation-check
+    kind: check
+    match: ["after landing (two|2) scatters, the anticipation should trigger for the rest of the columns"]
+    rows: [{ Assert: winRules }]
+    note: "The server's anticipation flags are checked per reel; the animation itself is visual (see the screenshot)"
+  - id: left-to-right
+    kind: action
+    priority: 5
+    match: ["seed qualifying run from reel 1, then same symbol only on reels 2-5 or reversed"]
+    rows: [{ Action: SpinMany, Text: "{game.manySpins}", Assert: winRules }]
+    note: "{game.manySpins} spins: every win line is checked to start on reel 1 and run left to right; boards are random, not seeded"
+  - id: cover-three
+    kind: action
+    priority: 6
+    match: ["for each symbol force exactly (3|three) positions on one eligible line"]
+    rows: [{ Action: SpinUntil, Target: "cover:3", Text: "{game.coverSpins}", Assert: winRules }]
+    note: "Spins until every Paytable symbol paid 3 in a row (max {game.coverSpins} spins - raise Settings TestTimeoutMin); see the Coverage sheet"
+  - id: cover-four-five
+    kind: action
+    priority: 6
+    match: ["for each symbol force (exactly |full )?(4|5|four|five) positions on one eligible line"]
+    rows: [{ Action: SpinMany, Text: "{game.manySpins}", Assert: winRules }]
+    partial: "4 / 5 in a row of every symbol (Gold, Badge ...) almost never lands randomly: every one that does is checked, the Coverage sheet lists the rest"
+    gap: "Replay event IDs with each symbol 4 / 5 in a row"
+  - id: rapid-spin
+    kind: action
+    priority: 6
+    match: ["(double-?click|rapid-?tap)(/(double-?click|rapid-?tap))? (on )?spin( while (the )?response is delayed)?"]
+    rows:
+      - { Action: DoubleClick, Target: spin, Assert: played, Value: "1" }
+      - { Action: WaitIdle }
+    partial: "The server response is not slowed down (double-click at normal speed)"
+    gap: "Slow-network step (delay the /wallet/play response)"
+  - id: one-round-one-debit
+    kind: check
+    match: ["one accepted round and at most one wallet debit( per intended spin)?", "exactly one final result and debit"]
+    rows: [{ Assert: serverBalance }]
+  - id: start-spin-seeded
+    kind: action
+    priority: 5
+    match: ["start (a )?(seeded )?spin"]
+    rows: [{ Action: MouseClick, Target: spin }]
+    note: "Random round (no seed)"
+  - id: refresh-mid-round
+    kind: action
+    priority: 5
+    match: ["refresh before (the )?outcome resolves"]
+    rows:
+      - { Action: Reload }
+      # one more full round proves the balance continues correctly (a reload can cut the spin off before the server)
+      - { Action: Spin, Assert: balanceDelta, Description: "One more round after the reload: bet taken once, balance correct" }
+    note: "The spin may be cut off before it reaches the server (then nothing is debited); the next round shows the balance continues correctly"
+  - id: feature-reconstructed
+    kind: manual
+    match: ["feature state reconstructed correctly"]
+    reason: "Needs a feature (draw / free spins) running while the page reloads"
+    gap: "BuyBonus + Reload during the feature"
+  - id: autoplay-observe
+    kind: action
+    priority: 6
+    match: ["(set|start|run) autoplay (till|to|for|of|up to) (about )?{n}(-\\d+)?( spins)?,? (and )?(observe|watch|check)( which| the| each)?( win)?( patterns?| payouts?| wins?)?( (is |are )?caught)?",
+            "observe (win )?patterns? (during|in|over) (an? )?autoplay( of {n}( spins)?)?"]
+    rows:
+      - { Action: StartAutoplay, Text: "{n|game.randomSpins}", Assert: autoplayCounter, Value: ">0" }
+      - { Action: WaitIdle, DurationMs: 900000, Assert: winRules, Value: all, Description: "Autoplay to the end; every round's payout checked" }
+    note: "Random rounds: every round's board and payout is checked against the paytable; run it again with --repeat 3 for more patterns"
+  - id: buy-bonus
+    kind: action
+    priority: 5
+    # needs "a / the / cheapest": a bare "Buy Bonus" is the button's name ("Verify Buy Bonus visible")
+    match: ["(buy|purchase) (a|the|the cheapest|cheapest) bonus( feature)?", "purchase (a |the )?bonus( feature)?"]
+    rows: [{ Action: BuyBonus, Assert: winRules }]
+    note: "Cheapest bonus bought and played to the end; every free-spin board is checked"
+  - id: visual-review
+    kind: manual
+    match: ["review highlight, transition and board entry", "(qualifying )?scatter animation is synchronized"]
+    reason: "Animation timing / synchronisation needs a person (screenshots and video are evidence only)"
+    gap: "Video comparison"
+  - id: symbols-rendered
+    kind: manual
+    match: ["load a board containing the available symbol codes", "observe each symbol on the reels", "rendered as their corresponding symbols"]
+    reason: "Drawn symbol artwork vs the server's symbol code needs a symbol-to-image map (and a board with every symbol)"
+    gap: "Assert drawn board = server board; Replay event with every symbol"
+  - id: gold-line-cap
+    kind: manual
+    match: ["force gold 5oak on line\\(?s?\\)? at low and high stake", "line award [\\d,]+x before cap", "round never exceeds [\\d,]+x"]
+    reason: "Gold 5 in a row cannot be forced, and 1,070x is not in the game's paytable (Gold 5 in a row = 500x): confirm with the team"
+    gap: "Replay event ID with Gold 5 in a row / max win (MaxWinX is checked on every round already)"
+
+  # ---------- informational wording ----------
+  - id: info-only
+    kind: ignore
+    match: ["@qa", "clickable", "and click on spin button", "game will remain in that mode until the speed changes",
+            "whole game will run the respective state selected until changed", "needs to stop autoplay to buy bonus",
+            "must stop autoplay first", "button becomes disabled or value stays", "observe spin count", "observe {button}",
+            "observe balance", "(check )?balance display format", "on (the )?control panel", "in (the )?control panel",
+            "observe the event flow and game mode", "finish (the )?(spin|round)", "spin and inspect settlement", "^reconnect$"]
+
+  # ---------- not automatable today (reason + GameTest gap) ----------
+  - id: manual-sound
+    kind: manual
+    match: ["music", "audio", "sound"]
+    reason: "Sound / music state cannot be checked by GameTest"
+    gap: "Assert music/audio on-off state"
+  - id: manual-timing
+    kind: manual
+    match: ["visibly faster", "(button shows )?pressed state briefly", "speed change applies from next spin", "current spin completes at prior speed",
+            "change turbo speed during active spin"]
+    reason: "Timing / animation speed is not measured by GameTest"
+    gap: "Measure spin duration per turbo level"
+  - id: manual-visual
+    kind: manual
+    match: ["visually distinct", "1 line, 2 lines, 3 lines"]
+    reason: "Visual comparison needs a person (or screenshot baseline)"
+    gap: "Screenshot comparison"
+  # "click spin 5 times", "click 5 time spin one by one", "spin 10 times"
+  # "click on spin then wait for spin then again click on spin do it this 5 times rapidly" = spins back to back
+  - id: spin-wait-repeat-n
+    kind: action
+    priority: 7
+    match: ["(after (it is |it's )?loaded,? )?(click|press|tap|hit)( on)?( the)? spin( button)?,? (and |then )?wait (for|till|until) (the )?(spin|round)( to (finish|end|complete|stop))?,? (and |then )?(again )?(click|press|tap|hit)( on)?( the)? spin( button)?( again)?,? (and )?(do it|do this|repeat)( this| it)?( for)? {n} times?( rapidly| quickly| fast| back to back)?"]
+    rows: [{ Action: SpinMany, Text: "{n}", Assert: winRules }]
+    note: "{n} spins back to back: each one waits for its round, the next starts at once; every round is checked"
+  - id: spin-n-times-rapidly
+    kind: action
+    priority: 6
+    match: ["(after (it is |it's )?loaded,? )?(click|press|tap|hit)( on)?( the)? spin( button)? {n} times? (rapidly|quickly|fast|continuously|very fast)",
+            "(after (it is |it's )?loaded,? )?(click|press|tap|hit) {n} times? (on )?(the )?spin( button)? (rapidly|quickly|fast|continuously)",
+            "(rapidly|quickly) (click|press|tap|hit)( on)?( the)? spin( button)? {n} times?"]
+    rows:
+      - { Action: MouseClick, Target: spin, Description: "Rapid clicks on spin" }
+      - { Action: MouseClick, Target: spin }
+      - { Action: MouseClick, Target: spin }
+      - { Action: MouseClick, Target: spin }
+      - { Action: MouseClick, Target: spin, Assert: played, Value: ">=1" }
+      - { Action: WaitIdle, DurationMs: 60000 }
+    note: "5 quick clicks on spin (the rows do not change with {n}); at least one round must reach the server, then the game must settle"
+  - id: game-not-stuck
+    kind: check
+    priority: 5
+    match: ["(after (the )?server response( to the| for the)?( spin)?,? )?(it |the game |game )?(should|must|does|will) not (get |be |become )?(stuck|freeze|frozen|hang)( when (hit|click|press|tap)(ing)?( on)?( the)? spin)?",
+            "(game )?(does not|doesn't|should not|shouldn't) (get )?(stuck|freeze|hang)", "no (freeze|hang|stuck state)", "(game )?(keeps|continues) (working|responding)"]
+    rows:
+      - { Action: WaitIdle, DurationMs: 60000, Description: "Game settles (not stuck)" }
+      - { Action: Spin, Assert: played, Value: "1", Description: "Next spin still plays" }
+      - { Assert: balanceDelta }
+    note: "Not stuck = the game settles, the next spin is sent to the server and the balance is right"
+  - id: spin-n-times
+    kind: action
+    priority: 4
+    match: ["(click|press|tap|hit)( on)?( the)? spin( button)? {n} times?( one by one)?", "(click|press|tap|hit) {n} times? (on )?(the )?spin( button)?( one by one)?", "spin {n} times?( one by one)?"]
+    rows: [{ Action: SpinMany, Text: "{n}", Assert: winRules }]
+    note: "{n} spins one after another; every round is checked against the paytable"
+  - id: wait-game-loaded
+    kind: ignore
+    match: ["wait (for|till|until) (the )?game (to )?(start|load)(s|ed)?( after (it is |it's )?loaded)?", "after (the game is )?loaded", "wait (for|till|until) (the )?(game )?load(ing)?( to finish)?"]
+  # A win cannot be forced, but GameTest can spin until one comes (SpinUntil | win), max spinBudget spins
+  - id: spin-until-win
+    kind: action
+    priority: 4
+    match: ["((play|spin) (multiple |many )?(rounds |times )?)?until (the |a )?win( comes)?"]
+    rows: [{ Action: SpinUntil, Target: win, Text: "{game.spinBudget}", Assert: winRules }]
+    note: "Spins until a round wins (max {game.spinBudget} spins); every round is checked"
+  - id: win-visible
+    kind: check
+    match: ["win amount (should be|is) (shown |displayed )?visible( in the centre of the control panel)?", "win amount (is )?(shown|displayed|visible)( in the centre of the control panel)?"]
+    rows: [{ Assert: WIN, Value: ">0" }]
+  - id: manual-bonus-game
+    kind: manual
+    match: ["bonus game", "free rounds"]
+    reason: "Bonus game cannot be reached on purpose"
+    gap: "BuyBonus action / forced bonus"
+  - id: manual-buy-bonus-balance
+    kind: manual
+    match: ["after buying bonus", "exact bonus cost"]
+    reason: "No action to buy a bonus yet"
+    gap: "BuyBonus action"
+  - id: manual-low-balance
+    kind: manual
+    match: ["balance reaches \\$?0", "balance less than current bet", "balance sufficient for only", "insufficient balance", "low balance"]
+    reason: "Needs a nearly empty demo balance"
+    gap: "Set demo balance / low-balance setup"
+  - id: manual-ante
+    kind: manual
+    match: ["ante mode"]
+    reason: "Ante mode case has no steps / expected result yet"
+    gap: "Ante mode toggle action"
+  - id: manual-close-popup
+    kind: manual
+    match: ["close (the )?(bet|autoplay) popup without selecting"]
+    reason: "How to close the popup without picking (X / outside click) is not defined"
+    gap: "Close-popup target"
+  - id: manual-bet-levels
+    kind: manual
+    match: ["all (valid|configured) (bet )?(amounts|levels)", "(showing )?all available bet denominations", "no skipped steps", "all valid counts", "all autoplay count options"]
+    reason: "Needs the game's full bet / autoplay option list"
+    gap: "Assert list of popup options"
+  - id: manual-autoplay-default
+    kind: manual
+    match: ["default autoplay selected at( \\d+)?( in the popup)?"]
+    reason: "Selected option in the autoplay popup is not checkable"
+    gap: "Assert selected autoplay option"
+  - id: manual-second-space
+    kind: manual
+    match: ["second click on space bar should stop the spin", "cannot trigger another spin"]
+    reason: "Needs an action in the middle of a check"
+    gap: "Quick-stop check"
+  - id: manual-popup-contents
+    kind: manual
+    match: ["showing info, music on/off,? and audio on/off options", "listing all available bonuses with cost"]
+    reason: "Popup contents are not listed by GameTest"
+    gap: "Assert popup option list"

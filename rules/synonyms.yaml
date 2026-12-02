@@ -1,0 +1,74 @@
+# Words QA uses -> GameTest names. Matching is case-insensitive; longer phrases win.
+# Used by the placeholders {button}, {popup}, {speed} in phrases.yaml.
+
+buttons:            # -> MainSheet Target (game buttons, see GameTest vocab enums.gameButtons)
+  menu: ["three-line (≡) icon", "three-line icon", "three lines option", "three lines icon", "three lines", "three-line",
+         "hamburger menu", "hamburger option", "hamburger icon", "hamburger", "≡ icon", "≡", "menu button", "menu icon",
+         "cross menu", "cross icon", "cross"]
+  spin: ["spin button", "spin icon", "spin"]
+  plus: ["+ button", "+", "plus button", "plus", "increase bet button"]
+  minus: ["- button", "-", "minus button", "minus", "decrease bet button"]
+  turbo: ["turbo icon", "turbo button", "turbo", "lightning icon", "lightning"]
+  autoplay: ["autoplay button", "autoplay icon", "autoplay", "auto play button", "auto play"]
+  buyBonus: ["buy bonus button", "buy bonus", "bonus buy button", "bonus buy"]
+  betValue: ["bet amount label/value", "bet amount label", "bet amount value", "bet amount", "bet value", "bet label"]
+
+popups:             # -> Assert popup Value
+  MENU: ["menu panel", "menu popup", "menu"]
+  BET MENU: ["bet selection popup", "bet popup", "bet selection", "bet menu"]
+  AUTOPLAY: ["autoplay selection popup", "autoplay popup", "autoplay selection", "autoplay menu"]
+  BUY BONUS: ["bonus purchase screen", "bonus purchase popup", "buy bonus popup", "buy bonus screen", "bonus purchase"]
+  INFO: ["game information/rules screen", "game information screen", "information screen", "info screen", "rules screen", "info popup"]
+
+screens:            # -> HtmlSelect | Screen | Text  (GameTest vocab screens)
+  Desktop: ["desktop", "1200x675"]
+  Laptop: ["laptop", "1024x576"]
+  Popout L: ["popout l", "popout large", "large popout", "800x450"]
+  Popout S: ["popout s", "popout small", "small popout", "400x225"]
+
+speeds:             # -> turbo level
+  "1": ["speed 1", "normal", "default", "first speed", "1"]
+  "2": ["speed 2", "second speed", "second", "2"]
+  "3": ["speed 3", "fastest", "max", "maximum", "third speed", "third", "3"]
+
+typos:              # fixed before matching
+  refersh: refresh
+  slick: click
+  "click/tap": click
+  "tap/click": click
+  "clicked/pressed": pressed
+
+filler:             # words that may be left over after matching without making a case PARTIAL
+  - verify
+  - check
+  - observe
+  - view
+  - should
+  - be
+  - is
+  - are
+  - the
+  - a
+  - an
+  - on
+  - in
+  - it
+  - of
+  - at
+  - to
+  - and
+  - as
+  - well
+  - there
+  - also
+  - control panel
+  - from the keyboard
+  - on control panel
+  - in control panel
+  - qa
+  - option
+  - icon
+  - button
+  - need
+  - once
+  - default
