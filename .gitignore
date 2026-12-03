@@ -7,7 +7,7 @@ node_modules/
 !.env.example
 
 # ---- converted workbooks, reports, backups, heal reports (made per run)
-output/
+/output/
 
 # ---- Office lock files, OS and editor files
 ~$*
