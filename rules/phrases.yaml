@@ -479,11 +479,22 @@ rules:
     match: ["review highlight, transition and board entry", "(qualifying )?scatter animation is synchronized"]
     reason: "Animation timing / synchronisation needs a person (screenshots and video are evidence only)"
     gap: "Video comparison"
-  - id: symbols-rendered
-    kind: manual
-    match: ["load a board containing the available symbol codes", "observe each symbol on the reels", "rendered as their corresponding symbols"]
-    reason: "Drawn symbol artwork vs the server's symbol code needs a symbol-to-image map (and a board with every symbol)"
-    gap: "Assert drawn board = server board; Replay event with every symbol"
+  # Symbol coverage (any game with Paytable + GameRules in GameTest): spin until every symbol code has landed on a
+  # server board (max 60 spins in the case). Not all seen = RETEST (re-run / check by hand), never FAIL; an unknown
+  # code = FAIL. Boards with a new symbol get a screenshot: the artwork itself stays a manual visual check.
+  - id: symbols-board
+    kind: ignore
+    match: ["load (a|the) board (containing|with) (all |every )?(the )?(available )?symbol( code)?s?( codes)?",
+            "(get|find) (a )?board(s)? (with|containing) (all|every|each) symbols?"]
+  - id: symbols-seen
+    kind: check
+    priority: 6
+    match: ["observe (each|every|all)( the)? symbols?( on the (reels|board|grid))?",
+            "(spin|play) (until|till) (all|every|each)( the)? symbols? (appear|land|show)(s|ed)?( on the (reels|board|grid))?",
+            "(all|every|each)( \\d+)?( (paying|premium|royal|low|high|special|regular))*( and (paying|premium|royal|low|high|special))? symbols?.{0,90}? (are|is|get|gets) (rendered|shown|displayed|drawn|recognized|recognised|visible)( correctly)?( as (their|the) (corresponding|matching|own) symbols?)?",
+            "(all|every|each) symbols? (appear|land|show)s?( on the (reels|board|grid))?( at least once)?"]
+    rows: [{ Action: SpinUntil, Target: symbols, Text: "60", Assert: symbolsSeen, Description: "Every symbol lands on a server board (max 60 spins); artwork = manual visual check of the board screenshots" }]
+    note: "Every symbol code from the Paytable / GameRules must land on a board within 60 spins; missing ones = RETEST (re-run or check by hand), an unknown code = FAIL. Artwork check stays manual (board screenshots in the Rounds sheet). Needs the game's Paytable + GameRules sheets in GameTest."
   - id: gold-line-cap
     kind: manual
     match: ["force gold 5oak on line\\(?s?\\)? at low and high stake", "line award [\\d,]+x before cap", "round never exceeds [\\d,]+x"]

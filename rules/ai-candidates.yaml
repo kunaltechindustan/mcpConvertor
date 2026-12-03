@@ -30,24 +30,6 @@ rules:
     fromCase: TC-282
     addedAt: 2026-12-02T11:07:22.364Z
     model: claude-sonnet-5-5
-  - id: ai-d82d8a85
-    match:
-      - force 4 and 5 scatters on separate outcomes
-    priority: 20
-    kind: action
-    rows:
-      - Action: Replay
-        Target: base
-        Text: scatters=4
-        Assert: winRules
-      - Action: Replay
-        Target: base
-        Text: scatters=5
-        Assert: winRules
-    status: candidate
-    fromCase: TC-289
-    addedAt: 2026-12-02T11:07:26.680Z
-    model: claude-sonnet-5-5
   - id: ai-a779dac4
     match:
       - open game then wait for game loading after game loads hit spin button

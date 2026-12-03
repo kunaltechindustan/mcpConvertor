@@ -178,6 +178,17 @@ game's rules in two sheets of its workbook: **Paytable** (symbol, pay × bet for
 | After a change in GameTest | `npm run vocab:export` and `npm run workbook:template` (in GameTest), then convert again |
 | Results | `Results.xlsx`: **Rounds** sheet (every board, win line, expected vs server vs screen) and **Coverage** sheet (which symbol × in-a-row was seen and paid right) |
 
+### "Every symbol is shown" cases (e.g. TC-280) - any game
+
+| What | How |
+|---|---|
+| Converted to | `SpinUntil | symbols | Text 60 | Assert symbolsSeen`: spins until every symbol code (Paytable + scatter + wilds + GameRules `OtherSymbols`) has landed on a server board, max 60 spins in the case |
+| All seen | PASS (Last One Standing: all 14 seen in about 7 spins) |
+| A rare symbol did not land | **RETEST** (yellow in Results.xlsx, a `RETEST` line in the terminal and a note in the HTML report): not a failure, re-run the case or check that symbol by hand |
+| A code the rules do not know | FAIL (possible game bug, or add it to GameRules `OtherSymbols`) |
+| Artwork (does GD look like Gold?) | Manual visual check: every board that shows a new symbol has a screenshot in the Rounds sheet, next to its server codes |
+| New game | Needs its Paytable + GameRules sheets in GameTest first (`npm run vocab:export`); until then the case stays PARTIAL with "add its Paytable + GameRules sheets" |
+
 "Force X" in a manual case becomes "spin until X" (wins and scatters cannot be forced). The spin budgets are in
 `config\games.yaml` → `spinDefaults` (spinBudget, rareBudget, manySpins, coverSpins). Long cases may need a bigger
 Settings > `TestTimeoutMin` in GameTest.

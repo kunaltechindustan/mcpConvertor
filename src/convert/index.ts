@@ -64,7 +64,7 @@ export function convertCases(manual: ManualCase[], opts: ConvertOptions = {}): C
       c.status = 'AUTO';
     }
     if (c.rows.length) {
-      for (const p of validateRows(c.rows, vocab)) c.notes.push({ kind: 'invalid', phrase: `step ${p.stepId}`, message: p.message });
+      for (const p of validateRows(c.rows, vocab, c.gameId)) c.notes.push({ kind: 'invalid', phrase: `step ${p.stepId}`, message: p.message });
       if (c.notes.some((n) => n.kind === 'invalid') && c.status === 'AUTO') c.status = 'PARTIAL';
     }
     estimate(c);

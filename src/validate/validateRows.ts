@@ -17,7 +17,7 @@ const GAME_POINTER = ['MouseClick', 'DoubleClick', 'Hover', 'MouseDown', 'MouseU
  * rules exported from workbookReader.ts). Rows are grouped by TestCaseID in their given order.
  * Also canonicalizes Action / Assert spelling in place (e.g. "mouseclick" -> "MouseClick").
  */
-export function validateRows(rows: StepRow[], vocab: Vocab): Problem[] {
+export function validateRows(rows: StepRow[], vocab: Vocab, gameId?: string): Problem[] {
   const problems: Problem[] = [];
   const actions = vocab.actions.map((a) => a.name);
   const checks = vocab.checks;
@@ -89,20 +89,25 @@ export function validateRows(rows: StepRow[], vocab: Vocab): Problem[] {
         if (!okTarget) p(`Target "${t}" is not a game button (${enums.gameButtons.join(', ')}) or text:/autoplay:/bet:`);
       }
 
-      for (const rule of vocab.rules) applyRule(rule, r, caseRows.slice(0, i), cell, enums, p);
+      for (const rule of vocab.rules) applyRule(rule, r, caseRows.slice(0, i), cell, enums, p, vocab, gameId);
     });
   }
   return problems;
 }
 
-function applyRule(rule: VocabRule, r: StepRow, before: StepRow[], cell: (k: string) => string, enums: Record<string, string[]>, p: (m: string) => void) {
+function applyRule(rule: VocabRule, r: StepRow, before: StepRow[], cell: (k: string) => string, enums: Record<string, string[]>, p: (m: string) => void, vocab?: Vocab, gameId?: string) {
   if (rule.id) return; // id-only rules (caseId, stepId, action, firstOpenGame) are handled above
   const action = cell('Action');
   const assert = cell('Assert');
   if (rule.action && !rule.action.some((a) => eq(a, action))) return;
   if (rule.assert && !rule.assert.some((a) => eq(a, assert))) return;
-  if (rule.when && !Object.entries(rule.when).every(([k, v]) => eq(cell(k), v))) return;
+  // "cover:" = any Target starting with cover:, "symbols" also matches "all symbols"
+  const whenOk = (k: string, v: string) => (v.endsWith(':') ? cell(k).toLowerCase().startsWith(v.toLowerCase()) : eq(cell(k).replace(/^all\s+/i, ''), v));
+  if (rule.when && !Object.entries(rule.when).every(([k, v]) => whenOk(k, v))) return;
   const label = rule.action ? action : `Assert ${assert}`;
+  // the check needs the game's win rules (Paytable + GameRules sheets in GameTest): a new game gets them first
+  if (rule.gameHasRules && gameId && vocab?.winRules && !vocab.winRules.some((w) => eq(w.gameId, gameId)))
+    return p(`${label}: ${rule.message} - ${gameId} has none yet: add its Paytable + GameRules sheets in GameTest (npm run vocab:export), then convert again`);
   if (rule.require && !rule.require.every((k) => cell(k))) return p(`${label} ${rule.message}`);
   if (rule.requireOneOf && !rule.requireOneOf.some((set) => set.every((k) => cell(k)))) return p(`${label} ${rule.message}`);
   const inList = (list: string, v: string) => (enums[list] ?? []).some((x) => eq(x.replace(/[\s_-]/g, ''), v.replace(/[\s_-]/g, '')) || v.toLowerCase().startsWith(x.toLowerCase()));
@@ -110,6 +115,7 @@ function applyRule(rule: VocabRule, r: StepRow, before: StepRow[], cell: (k: str
   // e.g. SpinUntil conditions: one regex from vocab.json (several anchored alternatives)
   if (rule.targetPattern && !new RegExp(rule.targetPattern, 'i').test(cell('Target'))) return p(`${label}: ${rule.message} (got "${cell('Target')}")`);
   if (rule.textIn && !inList(rule.textIn, cell('Text'))) return p(`${label}: ${rule.message} (got "${cell('Text')}")`);
+  if (rule.textPattern && cell('Text') && !new RegExp(rule.textPattern, 'i').test(cell('Text'))) return p(`${label}: ${rule.message} (got "${cell('Text')}")`);
   if (rule.valueIn) {
     const parts = rule.multi ? cell('Value').split(/[+,]/) : [cell('Value')];
     if (!parts.every((v) => v.trim() && inList(rule.valueIn!, v.trim()))) return p(`${label}: ${rule.message} (got "${cell('Value')}")`);

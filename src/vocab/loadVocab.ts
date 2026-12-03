@@ -35,6 +35,8 @@ export interface VocabRule {
   targetIn?: string;
   /** Target must match this regex (vocab 1.1+: SpinUntil conditions) */
   targetPattern?: string;
+  /** Text must match this regex (e.g. Replay = event ID, SpinMany = a number) */
+  textPattern?: string;
   /** the case's game needs win rules (Paytable / GameRules); GameTest's own check enforces it */
   gameHasRules?: boolean;
   textIn?: string;

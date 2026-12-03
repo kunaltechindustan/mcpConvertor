@@ -119,6 +119,7 @@ function systemPrompt(vocab: Vocab): string {
     'rows (OpenGame is already step 1; "wait for load" = WaitIdle). Use "manual" only when no GameTest row can do or check it.',
     'Common meanings: "not stuck / not freeze / keeps working" = {"Action":"WaitIdle","DurationMs":60000} then {"Action":"Spin","Assert":"played","Value":"1"};',
     '"click spin N times rapidly" = several {"Action":"MouseClick","Target":"spin"} rows then WaitIdle; "spin N times" = {"Action":"SpinMany","Text":"N"};',
+    'Replay needs a stored event ID written in the case (Text "42"); without one, a forced outcome is SpinUntil (rare -> manual: needs event IDs).',
     '"balance correct" = {"Assert":"balanceDelta"} after a Spin row; "popup closes" = {"Assert":"popup","Value":"NONE"}.',
     '',
     `ACTIONS:\n${vocab.actions.map((a) => `- ${a.name}: ${a.description} (needs ${a.needs || '-'}; e.g. ${a.example})`).join('\n')}`,
