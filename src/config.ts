@@ -20,7 +20,7 @@ export interface Settings {
   /** average seconds per spin, for the run-time estimate */
   secondsPerSpin: number;
   /** AI side (healer first, later PARTIAL phrases): enabled auto = on when ANTHROPIC_API_KEY exists */
-  ai?: { enabled?: 'auto' | 'off'; model?: string; convertBelowPercent?: number; maxCasesPerRun?: number };
+  ai?: { enabled?: 'auto' | 'off'; model?: string; demoBaseUrl?: string; convertBelowPercent?: number; maxCasesPerRun?: number };
 }
 
 /** Settings (config/settings.yaml), with env overrides. Read on every call so edits apply without a restart. */

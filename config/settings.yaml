@@ -13,5 +13,6 @@ newCasesEnabled: 1                   # TestCases.Enabled for converted cases: 1 
 ai:
   enabled: auto                      # auto = on when ANTHROPIC_API_KEY exists; off = never
   model: claude-sonnet-5-5
+  demoBaseUrl: https://api.llmsrelay.com   # TEMPORARY: used with the demo_key user variable while there is no ANTHROPIC_API_KEY; delete this line to stop
   convertBelowPercent: 60            # AI converts the PARTIAL / MANUAL cases when the local rules fully convert less than this % of a folder
   maxCasesPerRun: 40                 # most cases sent to the AI in one conversion (cost cap)

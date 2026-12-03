@@ -1,4 +1,80 @@
 # Rules the AI proposed that fully converted a case (checked against GameTest's vocabulary, no invented values).
 # The converter already uses them (no AI needed next time). They move to learned.yaml once their steps PASS in a run
 # (npm run learn / npm run heal) or when QA approves: npm run learn -- approve <id>.  Remove one: npm run learn -- reject <id>
-rules: []
+rules:
+  - id: ai-914c215a
+    match:
+      - repeat with exactly 4 scatters
+    priority: 20
+    kind: action
+    rows:
+      - Action: SpinUntil
+        Target: scatters=4
+        Text: "{game.spinBudget}"
+        Assert: winRules
+    status: candidate
+    fromCase: TC-282
+    addedAt: 2026-12-02T11:07:22.362Z
+    model: claude-sonnet-5-5
+  - id: ai-f2b9550c
+    match:
+      - repeat with exactly 5 scatters
+    priority: 20
+    kind: action
+    rows:
+      - Action: SpinUntil
+        Target: scatters=5
+        Text: "{game.spinBudget}"
+        Assert: winRules
+    status: candidate
+    fromCase: TC-282
+    addedAt: 2026-12-02T11:07:22.364Z
+    model: claude-sonnet-5-5
+  - id: ai-d82d8a85
+    match:
+      - force 4 and 5 scatters on separate outcomes
+    priority: 20
+    kind: action
+    rows:
+      - Action: Replay
+        Target: base
+        Text: scatters=4
+        Assert: winRules
+      - Action: Replay
+        Target: base
+        Text: scatters=5
+        Assert: winRules
+    status: candidate
+    fromCase: TC-289
+    addedAt: 2026-12-02T11:07:26.680Z
+    model: claude-sonnet-5-5
+  - id: ai-a779dac4
+    match:
+      - open game then wait for game loading after game loads hit spin button
+        till one random win
+    priority: 20
+    kind: action
+    rows:
+      - Action: OpenGame
+      - Action: WaitIdle
+        DurationMs: 60000
+      - Action: SpinUntil
+        Target: win
+        Text: "{game.spinBudget}"
+        Assert: winRules
+    status: candidate
+    fromCase: TC-303
+    addedAt: 2026-12-02T11:08:06.505Z
+    model: claude-sonnet-5-5
+  - id: ai-5400567e
+    match:
+      - if any one random pattern matches and certain win price get then it pass
+    priority: 20
+    kind: check
+    rows:
+      - Assert: roundWin
+        Value: ">0"
+    status: candidate
+    fromCase: TC-303
+    addedAt: 2026-12-02T11:08:06.507Z
+    model: claude-sonnet-5-5

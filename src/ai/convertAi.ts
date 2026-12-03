@@ -113,6 +113,8 @@ function systemPrompt(vocab: Vocab): string {
     '{game.maxBet} {game.autoplayCount} {game.spinBudget} {game.manySpins} {game.startBalance} and {n} (a number written in the phrase).',
     'NEVER invent expected values: a number in Value must be written in the case itself or come from a {game.x} placeholder.',
     'Inputs (Text: bet to pick, spins to run) may use the {game.x} placeholders.',
+    'IMPORTANT: your rows REPLACE everything our rules made for that phrase. If the phrase contains an action (tap, click, open ...)',
+    'that is still needed, include its action row too, even when "Rows our rules already made" shows it (e.g. click INFO, then check popup INFO).',
     'Rules for kinds: a phrase where the tester DOES something (open, wait, click, tap, hit, spin, select) is never "ignore": map it to',
     'rows (OpenGame is already step 1; "wait for load" = WaitIdle). Use "manual" only when no GameTest row can do or check it.',
     'Common meanings: "not stuck / not freeze / keeps working" = {"Action":"WaitIdle","DurationMs":60000} then {"Action":"Spin","Assert":"played","Value":"1"};',

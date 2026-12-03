@@ -2,6 +2,8 @@
  * One small Claude Messages API call used by the AI healer and the AI converter (raw HTTPS, no extra package).
  * Key: ANTHROPIC_API_KEY (Windows user variable; read from the saved user variables when the terminal started
  * before it was set). Model: config/settings.yaml ai.model.
+ * TEMPORARY demo: without ANTHROPIC_API_KEY, the user variable demo_key is used with the Anthropic-compatible relay in
+ * ai.demoBaseUrl (llmsrelay.com: same /v1/messages request). Remove demo_key / ai.demoBaseUrl when the real key is back.
  * Tests replace the transport with setClaudeTransport(fake) - no network, no key.
  */
 import { execFileSync } from 'node:child_process';
@@ -24,12 +26,12 @@ export function setClaudeTransport(fake: ClaudeTransport | undefined) {
   transport = fake;
 }
 
-export function anthropicKey(): string | undefined {
-  let key = process.env.ANTHROPIC_API_KEY?.trim();
+function envKey(name: string): string | undefined {
+  let key = process.env[name]?.trim();
   if (!key && process.platform === 'win32') {
     try {
-      key = execFileSync('powershell', ['-NoProfile', '-Command', "[Environment]::GetEnvironmentVariable('ANTHROPIC_API_KEY','User')"], { encoding: 'utf8', windowsHide: true }).trim();
-      if (key) process.env.ANTHROPIC_API_KEY = key;
+      key = execFileSync('powershell', ['-NoProfile', '-Command', `[Environment]::GetEnvironmentVariable('${name}','User')`], { encoding: 'utf8', windowsHide: true }).trim();
+      if (key) process.env[name] = key;
     } catch {
       /* no key */
     }
@@ -37,12 +39,23 @@ export function anthropicKey(): string | undefined {
   return key || undefined;
 }
 
+export const anthropicKey = () => envKey('ANTHROPIC_API_KEY');
+
+/** Where calls go: Anthropic with ANTHROPIC_API_KEY, otherwise the demo relay with demo_key (temporary). */
+export function aiEndpoint(): { key: string; base: string; demo: boolean } | undefined {
+  const real = anthropicKey();
+  if (real) return { key: real, base: 'https://api.anthropic.com', demo: false };
+  const base = settings().ai?.demoBaseUrl?.trim();
+  const demo = base ? envKey('demo_key') : undefined;
+  return demo && base ? { key: demo, base: base.replace(/\/+$/, '').replace(/\/v1$/, ''), demo: true } : undefined;
+}
+
 export function aiModel(): string {
   return settings().ai?.model ?? 'claude-sonnet-5-5';
 }
 
-/** Short label for reports, e.g. "claude-sonnet-5-5". */
-export const aiLabel = () => aiModel();
+/** Short label for reports, e.g. "claude-sonnet-5-5" or "claude-sonnet-5-5 via demo relay". */
+export const aiLabel = () => `${aiModel()}${aiEndpoint()?.demo ? ' via demo relay' : ''}`;
 
 /** A clear reason when ANTHROPIC_API_KEY does not hold a Claude key (they start with sk-ant-); the key is never printed. */
 export function keyMismatch(): string | undefined {
@@ -59,19 +72,20 @@ export function aiAvailable(): boolean {
   if (transport) return true;
   if (process.env.MCPTC_NO_AI === '1') return false; // tests: never reach the real API
   if ((settings().ai?.enabled ?? 'auto') === 'off') return false;
-  return !!anthropicKey();
+  return !!aiEndpoint();
 }
 
 /** Sends one request; returns the answer text. Throws with a short reason on refusal / HTTP errors. */
 export async function callClaude(req: ClaudeRequest): Promise<string> {
   if (transport) return transport(req);
-  const key = anthropicKey();
-  if (!key) throw new Error('no ANTHROPIC_API_KEY');
-  const wrong = keyMismatch();
+  const ep = aiEndpoint();
+  if (!ep) throw new Error('no ANTHROPIC_API_KEY');
+  const wrong = ep.demo ? undefined : keyMismatch();
   if (wrong) throw new Error(wrong);
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const res = await fetch(`${ep.base}/v1/messages`, {
     method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    headers: { 'x-api-key': ep.key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(180_000),
     body: JSON.stringify({
       model: aiModel(),
       // thinking tokens count towards max_tokens: leave room for them
@@ -81,7 +95,7 @@ export async function callClaude(req: ClaudeRequest): Promise<string> {
     }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Claude API ${res.status}: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
+  if (!res.ok) throw new Error(`${ep.demo ? 'Demo relay' : 'Claude API'} ${res.status}: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
   const body = JSON.parse(text) as { stop_reason?: string; content?: { type: string; text?: string }[] };
   if (body.stop_reason === 'refusal') throw new Error('Claude declined this request');
   return (body.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');

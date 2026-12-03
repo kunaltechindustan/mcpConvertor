@@ -68,6 +68,9 @@ The local rules always convert first. **If they fully convert less than 60% of a
   `AI step:   local rules 58% (below 60%) -> AI converted 3 of 10 -> now 71% fully automated (+13%)`.
   Per-case details: add `--show` (they are also in the coverage report / Changes sheet).
 - Without a key nothing is called: the report's **AI** sheet lists the cases that would go to the AI.
+- **Temporary demo key:** without `ANTHROPIC_API_KEY`, the user variable `demo_key` is used with the Claude relay in
+  `ai.demoBaseUrl` (`config\settings.yaml`, llmsrelay.com). The AI line then says `... via demo relay`. When the real key is
+  back, set `ANTHROPIC_API_KEY` (it always wins) and delete the `demoBaseUrl` line.
 - A key that is not a Claude key (Claude keys start with `sk-ant-`) is named in the message, and the AI step stops after
   the first bad-key answer. After adding or changing the key, open a **new terminal**.
 - `--no-write` (preview) never calls the AI unless you add `--ai`. At most `ai.maxCasesPerRun` (40) cases per run.

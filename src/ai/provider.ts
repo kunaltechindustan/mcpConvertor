@@ -15,7 +15,7 @@
 import { settings } from '../config.ts';
 import type { StepRow } from '../types.ts';
 import type { Heal, StepFailure } from '../heal/healer.ts';
-import { aiAvailable, aiLabel, aiModel, anthropicKey, callClaude, parseJson } from './claude.ts';
+import { aiAvailable, aiEndpoint, aiLabel, aiModel, callClaude, parseJson } from './claude.ts';
 
 export interface AiHealer {
   model: string;
@@ -24,7 +24,7 @@ export interface AiHealer {
 
 export function aiStatus(): { on: boolean; why: string } {
   if ((settings().ai?.enabled ?? 'auto') === 'off') return { on: false, why: 'switched off in config/settings.yaml (ai.enabled: off)' };
-  if (!aiAvailable() && !anthropicKey()) return { on: false, why: 'no ANTHROPIC_API_KEY yet - local rules / local healer only' };
+  if (!aiAvailable() && !aiEndpoint()) return { on: false, why: 'no ANTHROPIC_API_KEY yet - local rules / local healer only' };
   return { on: true, why: `on (${aiLabel()})` };
 }
 
