@@ -198,7 +198,7 @@ export async function updateFolder(folder: string, opts: FolderOptions = {}): Pr
 
   const counts = { AUTO: 0, PARTIAL: 0, MANUAL: 0 } as Record<string, number>;
   for (const c of cases) counts[c.status]++;
-  const out: UpdateFolderResult = { ...res, scope, changes, counts, cases, ai, runCommand: `npm run suite -- "${state.workbook}" --headed` };
+  const out: UpdateFolderResult = { ...res, scope, changes, counts, cases, ai, runCommand: `npm run gametest -- "${path.basename(path.dirname(state.workbook))}" --headed` };
   if (opts.check !== false) out.excelList = runExcelList(state.workbook);
   return out;
 }

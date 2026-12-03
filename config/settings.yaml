@@ -8,6 +8,13 @@ longCaseMinutes: 10                  # cases expected to run longer are written 
 secondsPerSpin: 3                    # average spin time for the estimate (turbo off, incl. win presentations)
 newCasesEnabled: 1                   # TestCases.Enabled for converted cases: 1 = ready to run; 0 = off until QA reviews (same as --disable)
 
+# How the converted workbook runs in GameTest (written into every NEW workbook; QA can still change the sheets).
+# Plain-language guide: config/Run_Game_Config.md
+run:
+  browsers: [Edge]                   # Edge (default), Chrome, Firefox, WebKit (Safari engine, not real Safari) - or: all
+  parallelBrowsers: false            # true = the browsers run at the same time, one window each; balance-check cases are then SKIPPED
+  workers: 1                         # test cases at the same time inside one browser (keep 1: one shared demo wallet)
+
 # AI ("agentic") side: the healer asks Claude FIRST for failed steps of NEW rules, then the local healer.
 # Needs the Windows user variable ANTHROPIC_API_KEY (never put the key in this file). Without it: local healer only.
 ai:

@@ -56,6 +56,38 @@ function put(ws: ExcelJS.Worksheet, at: number, values: Record<string, unknown>)
   row.commit();
 }
 
+/** BrowserConfig BrowserType for each name allowed in settings run.browsers. */
+const BROWSER_TYPES: Record<string, string> = { edge: 'msedge', msedge: 'msedge', chrome: 'chrome', firefox: 'firefox', webkit: 'webkit', safari: 'webkit', chromium: 'chromium' };
+
+/** settings.yaml run: which BrowserConfig rows are on, Settings ParallelBrowsers and Workers (new workbooks only). */
+export function applyRunDefaults(wb: ExcelJS.Workbook, run = settings().run) {
+  if (!run) return;
+  const list = (Array.isArray(run.browsers) ? run.browsers : String(run.browsers ?? 'Edge').split(',')).map((b) => b.trim().toLowerCase()).filter(Boolean);
+  const all = list.includes('all');
+  const unknown = list.filter((b) => b !== 'all' && !BROWSER_TYPES[b]);
+  if (unknown.length) throw new Error(`config/settings.yaml run.browsers: unknown browser(s) ${unknown.join(', ')} - use Edge, Chrome, Firefox, WebKit or all`);
+  const want = new Set(list.map((b) => BROWSER_TYPES[b]));
+  const bc = wb.getWorksheet('BrowserConfig');
+  if (bc) {
+    const cols = headerMap(bc);
+    const type = cols.get('browsertype');
+    const enabled = cols.get('enabled');
+    if (type && enabled)
+      bc.eachRow((r, n) => {
+        const t = cellText(r.getCell(type).value).trim().toLowerCase();
+        if (n > 1 && t) r.getCell(enabled).value = all ? (t === 'chromium' ? 0 : 1) : want.has(t) ? 1 : 0;
+      });
+  }
+  const st = wb.getWorksheet('Settings');
+  if (st) {
+    const values: Record<string, number> = { parallelbrowsers: run.parallelBrowsers ? 1 : 0, workers: Math.max(1, Number(run.workers ?? 1)) };
+    st.eachRow((r, n) => {
+      const k = cellText(r.getCell(1).value).trim().toLowerCase();
+      if (n > 1 && k in values) r.getCell(2).value = values[k];
+    });
+  }
+}
+
 /**
  * Writes ONE new workbook for this conversion, from GameTest's empty template
  * (test-data/template/GameAutomation.template.xlsx): only these cases, and in the Games sheet only the
@@ -122,6 +154,7 @@ export async function writeNewWorkbook(cases: ConvertedCase[], opts: { scope: st
   }
 
   const out = outputPath(opts.scope, '', opts.when);
+  applyRunDefaults(wb);
   if (written.length) await wb.xlsx.writeFile(out.file);
   return { file: written.length ? out.file : '', folder: out.folder, written, skipped, missingGames };
 }

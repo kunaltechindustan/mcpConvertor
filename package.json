@@ -17,6 +17,7 @@
     "testiny": "node src/cli.ts testiny",
     "heal": "node src/cli.ts heal",
     "learn": "node src/cli.ts learn",
+    "gametest": "node src/gametest.ts",
     "mcp": "node src/mcp/server.ts",
     "test": "node --test --test-concurrency=1 test/",
     "typecheck": "tsc --noEmit"

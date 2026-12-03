@@ -12,6 +12,33 @@ Nothing is merged and nothing is overwritten. GameTest's own workbook is never t
 
 ---
 
+## Run a game by its name (no paths)
+
+| What | Command |
+|---|---|
+| Run the newest workbook of a game | `npm run gametest "Last One Standing"` |
+| With options (same as `npm run suite`) | `npm run gametest -- "Last One Standing" --headed --cases TC-280` |
+| Browsers side by side / one after another | add `--parallel` / `--no-parallel` |
+| Every game: newest workbook, enabled cases, last run | `npm run gametest list` |
+| Open the newest Results.xlsx of a game | `npm run gametest report "Last One Standing"` |
+
+- The name can be loose: "Last One Standing", "last-one-standing" and "last one" all find `output\last-one-standing\`.
+  The newest workbook there is used (never the `-coverage` report, an Excel lock file or a backup).
+- Options with `--` need npm's `--` first: `npm run gametest -- "<game>" --headed`. The game name alone works without it.
+- **Per-game options without touching Excel:** `output\<game>\run.yaml` is made on the first run, every option empty
+  (= use the workbook's BrowserConfig / Settings sheets). Fill in what this game needs:
+  ```yaml
+  browsers: [Edge, Chrome]   # or: all - runs these even if Enabled = 0 in BrowserConfig
+  parallel: true             # browsers at the same time (balance-check cases are SKIPPED)
+  workers: 1
+  headed: true
+  cases:                     # e.g. [TC-280, TC-285]
+  tags:
+  repeat:
+  ```
+  Options on the command line win over run.yaml. The workbook itself is never changed.
+- The full-path command in GameTest (`npm run suite -- "<file>.xlsx"`) still works as before.
+
 ## Testiny (main way): one game folder at a time
 
 Needs the Windows user variable `TESTINY_API_KEY` (System > Environment Variables > User variables). Open a new terminal after setting it.
@@ -144,9 +171,9 @@ Notes:
 | Refresh GameTest's vocabulary after GameTest changes (in GameTest) | `npm run vocab:export` |
 | Rebuild GameTest's empty template (in GameTest) | `npm run workbook:template` |
 
-## Run the new file in GameTest
+## Run the new file in GameTest (with the full path)
 
-Go to GameTest first:
+Shorter: `npm run gametest "<game>"` in MCPTestConvertor (above). With the path, go to GameTest first:
 
 ```powershell
 cd C:\My_Project\PlayWright\GameTest

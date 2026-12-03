@@ -63,7 +63,7 @@ export async function runCasesPipeline(manual: ManualCase[], file: string, opts:
     if (w.missingGames.length) warnings.push(`Games not in GameTest's template Games sheet: ${w.missingGames.join(', ')} - add them in GameTest (Games sheet + npm run workbook:template); their cases were not written.`);
     if (w.file && opts.check !== false) result.excelList = runExcelList(w.file);
     const on = opts.enable ?? settings().newCasesEnabled === 1;
-    if (w.file) result.runCommand = `npm run suite -- "${w.file}" --headed${on ? '' : '   (cases are OFF: set TestCases > Enabled = 1 for the ones to run)'}`;
+    if (w.file) result.runCommand = `npm run gametest -- "${path.basename(path.dirname(w.file))}" --headed${on ? '' : '   (cases are OFF: set TestCases > Enabled = 1 for the ones to run)'}`;
   }
   const listLine = result.excelList ? `${result.excelList.ok ? 'OK' : 'FAILED'} (${result.excelList.tests} enabled tests listed)` : undefined;
   const reportFile = result.workbook ? result.workbook.replace(/\.xlsx$/i, '-coverage.xlsx') : outputPath(scope, '-coverage', when).file;

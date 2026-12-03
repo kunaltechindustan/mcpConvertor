@@ -20,6 +20,8 @@ export interface Settings {
   /** average seconds per spin, for the run-time estimate */
   secondsPerSpin: number;
   /** AI side (healer first, later PARTIAL phrases): enabled auto = on when ANTHROPIC_API_KEY exists */
+  /** run defaults written into every NEW workbook (BrowserConfig Enabled, Settings ParallelBrowsers / Workers) */
+  run?: { browsers?: string[] | string; parallelBrowsers?: boolean; workers?: number };
   ai?: { enabled?: 'auto' | 'off'; model?: string; demoBaseUrl?: string; convertBelowPercent?: number; maxCasesPerRun?: number };
 }
 

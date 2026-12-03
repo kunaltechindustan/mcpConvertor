@@ -50,7 +50,7 @@ test('each conversion makes its own new workbook with only its cases', async () 
   assert.deepEqual(await ids(a.workbook!, 'Games'), ['SOL_REACTOR_BETA']);
   assert.ok((await ids(a.workbook!, 'BrowserConfig')).length > 0, 'setup sheets come from the template');
   assert.ok(a.report && fs.existsSync(a.report) && path.dirname(a.report) === path.dirname(a.workbook!));
-  assert.match(a.runCommand!, /^npm run suite -- ".*scope-a-.*\.xlsx" --headed/);
+  assert.match(a.runCommand!, /^npm run gametest -- "scope-a" --headed/);
 });
 
 test('a game missing from the template is reported, its cases not written', async () => {
