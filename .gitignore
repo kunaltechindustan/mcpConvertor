@@ -28,3 +28,6 @@ npm-debug.log*
 
 # Note: rules/ is committed on purpose - learned.yaml, ai-candidates.yaml, heals.yaml and proven.json are what the
 # local MCP has learned; committing them shares that learning with every machine.
+
+# ---- tester package build output (npm run package)
+/dist/

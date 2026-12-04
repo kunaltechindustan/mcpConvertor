@@ -22,6 +22,9 @@ import { projectRoot, settings } from '../config.ts';
 import { aiHealer } from '../ai/provider.ts';
 import { promoteProven } from '../ai/convertAi.ts';
 import { stamp } from '../output/workbookWriter.ts';
+import { latestResults } from '../gametest.ts';
+
+export { latestResults };
 import type { StepRow } from '../types.ts';
 
 const PROVEN = path.join(projectRoot, 'rules', 'proven.json');
@@ -92,18 +95,6 @@ async function sheetRows(file: string, name: string): Promise<Record<string, str
   return out;
 }
 
-/** Newest GameTest results folder whose name ends with the workbook name (npm run suite names them so). */
-export function latestResults(workbook: string): string | undefined {
-  const results = path.join(settings().gametestPath, 'results');
-  if (!fs.existsSync(results)) return undefined;
-  const name = path.basename(workbook, '.xlsx').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 60);
-  const dir = fs
-    .readdirSync(results)
-    .filter((d) => d.endsWith(name) && fs.existsSync(path.join(results, d, 'Results.xlsx')))
-    .sort()
-    .at(-1);
-  return dir ? path.join(results, dir) : undefined;
-}
 
 /** A check (Assert ...) failed, or GameTest's win rules found a wrong round: about the GAME, not the automation. */
 const isCheckFailure = (err: string) =>

@@ -20,7 +20,8 @@
     "gametest": "node src/gametest.ts",
     "mcp": "node src/mcp/server.ts",
     "test": "node --test --test-concurrency=1 test/",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "package": "node scripts/build-tester-package.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.25.12",
     "typescript": "^7.0.2"
   }
 }

@@ -16,7 +16,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import ExcelJS from 'exceljs';
 import YAML from 'yaml';
 import { settings } from './config.ts';
-import { latestResults } from './heal/healer.ts';
 import { scopeSlug } from './output/workbookWriter.ts';
 
 /** Browser names allowed in run.yaml -> GameTest BrowserConfig BrowserType. */
@@ -32,7 +31,7 @@ export interface RunOptions {
   repeat?: number | null;
 }
 
-const RUN_YAML = `# Run options for this game: npm run gametest "<game>"
+const RUN_YAML = `# Run options for this game: gametest "<game>"
 # Leave an option empty to use the workbook's own sheets (BrowserConfig, Settings).
 # Options on the command line (--headed, --cases ...) win over this file.
 
@@ -45,7 +44,28 @@ tags:          # only cases with these tags, e.g. [smoke]
 repeat:        # run every case this many times (random outcomes)
 `;
 
-const outputDir = () => path.resolve(settings().outputDir);
+// Tester package (GameTest-Tester zip): its launcher sets these, so no settings.yaml / npm is needed there
+const pkg = {
+  games: process.env.GAMETEST_GAMES?.trim(), // games\ folder of the package (instead of output\)
+  results: process.env.GAMETEST_RESULTS?.trim(), // results\ folder of the package
+  suite: process.env.GAMETEST_SUITE?.trim(), // run-suite.js of the package (instead of npm run suite)
+};
+/** How the user types the command: "npm run gametest" here, "gametest" in the tester package. */
+export const CMD = process.env.GAMETEST_CMD?.trim() || 'npm run gametest';
+
+const outputDir = () => path.resolve(pkg.games || settings().outputDir);
+
+/** Newest results\<date-time>_<workbook name>\ folder with a Results.xlsx for this workbook. */
+export function latestResults(workbook: string, results = pkg.results || path.join(settings().gametestPath, 'results')): string | undefined {
+  if (!fs.existsSync(results)) return undefined;
+  const name = path.basename(workbook, '.xlsx').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 60);
+  const dir = fs
+    .readdirSync(results)
+    .filter((d) => d.endsWith(name) && fs.existsSync(path.join(results, d, 'Results.xlsx')))
+    .sort()
+    .at(-1);
+  return dir ? path.join(results, dir) : undefined;
+}
 const list = (v: unknown) => (v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v.map(String) : String(v).split(',')).map((s) => s.trim()).filter(Boolean);
 
 /** Game folders in output\ that hold at least one converted workbook. */
@@ -175,11 +195,10 @@ function openFile(file: string) {
   else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [file], { detached: true, stdio: 'ignore' }).unref();
 }
 
-async function main() {
-  const argv = process.argv.slice(2);
+export async function main(argv = process.argv.slice(2)) {
   const [first, ...rest] = argv;
   if (!first || first === '--help') {
-    console.log('Usage:\n  npm run gametest "<game>"                    run the newest workbook of that game\n  npm run gametest -- "<game>" --headed       options: --headed --cases --tags --repeat --browsers --parallel --no-parallel\n  npm run gametest list                        games, newest workbook, last run\n  npm run gametest report "<game>"             open the newest Results.xlsx');
+    console.log(`Usage:\n  ${CMD} "<game>"                    run the newest workbook of that game\n  ${CMD.startsWith('npm') ? `${CMD} --` : CMD} "<game>" --headed       options: --headed --cases --tags --repeat --browsers --parallel --no-parallel\n  ${CMD} list                        games, newest workbook, last run\n  ${CMD} report "<game>"             open the newest Results.xlsx`);
     return;
   }
 
@@ -194,17 +213,17 @@ async function main() {
       console.log(`  last run  ${await lastRun(wb)}`);
       console.log(`  run.yaml  ${fs.existsSync(path.join(outputDir(), f, 'run.yaml')) ? 'yes' : 'not yet (made on the first run)'}`);
     }
-    console.log('\nRun one:  npm run gametest "<game>"');
+    console.log(`\nRun one:  ${CMD} "<game>"`);
     return;
   }
 
   if (first === 'report') {
     const name = rest.find((a) => !a.startsWith('--'));
-    if (!name) throw new Error('Which game? npm run gametest report "Last One Standing"');
+    if (!name) throw new Error(`Which game? ${CMD} report "Last One Standing"`);
     const game = findGame(name);
     const wb = newestWorkbook(path.join(outputDir(), game))!;
     const dir = latestResults(wb);
-    if (!dir) throw new Error(`${game} has not been run yet: npm run gametest "${game}"`);
+    if (!dir) throw new Error(`${game} has not been run yet: ${CMD} "${game}"`);
     const file = path.join(dir, 'Results.xlsx');
     console.log(`Opening ${file}`);
     return openFile(file);
@@ -221,12 +240,14 @@ async function main() {
   if (created) console.log(`           made ${yamlFile} - set this game's browsers / parallel / headed there`);
   if (fs.existsSync(path.join(folder, `~$${path.basename(workbook)}`))) console.log('Note:      the workbook is open in Excel - unsaved changes are not part of this run');
   console.log('');
-  const r = spawnSync(`npm ${args.map(quote).join(' ')}`, { cwd: settings().gametestPath, stdio: 'inherit', shell: true, env: { ...process.env, ...env } });
-  console.log(`\nResults:   npm run gametest report "${game}"`);
+  const r = pkg.suite
+    ? spawnSync(process.execPath, [pkg.suite, ...args.slice(3)], { stdio: 'inherit', env: { ...process.env, ...env } }) // tester package
+    : spawnSync(`npm ${args.map(quote).join(' ')}`, { cwd: settings().gametestPath, stdio: 'inherit', shell: true, env: { ...process.env, ...env } });
+  console.log(`\nResults:   ${CMD} report "${game}"`);
   process.exitCode = r.status ?? 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (!process.env.GAMETEST_PACKAGE && process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : String(e));
     process.exitCode = 1;

@@ -171,6 +171,22 @@ Notes:
 | Refresh GameTest's vocabulary after GameTest changes (in GameTest) | `npm run vocab:export` |
 | Rebuild GameTest's empty template (in GameTest) | `npm run workbook:template` |
 
+## Tester package (zip for QA: no source, no git, no Node install)
+
+```powershell
+npm run package
+npm run package -- --games "Last One Standing"
+```
+
+- Makes `dist\GameTest-Tester-<date>.zip` (about 50 MB). It contains `gametest.cmd`, this computer's
+  `node.exe`, GameTest and the gametest runner bundled and minified (no `.ts` source), the Playwright and
+  exceljs packages, the newest workbook + `run.yaml` of each game, and `SETUP-GUIDE.md` for testers.
+- Never inside: `.auth` (login), keys, `.env`, local results. The build stops if any of them slip in.
+- Testers unzip it, then run `.\gametest check`, `.\gametest login` and `.\gametest "<game>"`. Everything is in
+  the guide (source: `package-template\SETUP-GUIDE.md`).
+- Updated test cases: send a new zip, or only the new workbook into `games\<game>\` (the newest one runs).
+- Rebuild after GameTest code changes; a workbook-only change needs no rebuild.
+
 ## Run the new file in GameTest (with the full path)
 
 Shorter: `npm run gametest "<game>"` in MCPTestConvertor (above). With the path, go to GameTest first:

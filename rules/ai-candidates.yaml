@@ -60,3 +60,289 @@ rules:
     fromCase: TC-303
     addedAt: 2026-12-02T11:08:06.507Z
     model: claude-sonnet-5-5
+  - id: ai-698d5489
+    match:
+      - base game should move to bonus game
+    priority: 20
+    kind: action
+    rows:
+      - Action: SpinUntil
+        Target: trigger
+        Text: "{game.spinBudget}"
+        Assert: winRules
+    status: candidate
+    fromCase: TC-308
+    addedAt: 2026-12-04T06:33:41.372Z
+    model: claude-sonnet-5-5
+  - id: ai-12b5f108
+    match:
+      - verify multiple free rounds
+    priority: 20
+    kind: action
+    rows:
+      - Action: WaitIdle
+        DurationMs: "60000"
+    status: candidate
+    fromCase: TC-308
+    addedAt: 2026-12-04T06:33:41.374Z
+    model: claude-sonnet-5-5
+  - id: ai-4fdfa52e
+    match:
+      - bet selection popup opens showing all available bet denominations
+    priority: 20
+    kind: check
+    rows:
+      - Assert: popup
+        Value: BET MENU
+    status: candidate
+    fromCase: TC-319
+    addedAt: 2026-12-04T06:34:08.110Z
+    model: claude-sonnet-5-5
+  - id: ai-b76bc1e7
+    match:
+      - close bet popup without selecting
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: betValue
+        Assert: popup
+        Value: BET MENU
+      - Action: MouseClick
+        Target: text:BET MENU
+        Description: Click outside the bet menu to close it
+      - Assert: popup
+        Value: NONE
+    status: candidate
+    fromCase: TC-321
+    addedAt: 2026-12-04T06:34:12.005Z
+    model: claude-sonnet-5-5
+  - id: ai-a7574d9d
+    match:
+      - bet increments correctly for each tap with no skipped steps
+    priority: 20
+    kind: check
+    rows:
+      - Assert: BET
+        Value: ">0"
+        Description: Bet increased after taps
+    status: candidate
+    fromCase: TC-327
+    addedAt: 2026-12-04T06:34:35.131Z
+    model: claude-sonnet-5-5
+  - id: ai-dfea5bd0
+    match:
+      - tap \+ rapidly multiple times
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: plus
+      - Action: MouseClick
+        Target: plus
+      - Action: MouseClick
+        Target: plus
+      - Action: WaitIdle
+        DurationMs: 1000
+    status: candidate
+    fromCase: TC-327
+    addedAt: 2026-12-04T06:34:35.132Z
+    model: claude-sonnet-5-5
+  - id: ai-1dbc5ae0
+    match:
+      - tap turbo icon \(speed 1 \? speed 2\)
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: turbo
+        Assert: turbo
+        Value: "2"
+    status: candidate
+    fromCase: TC-330
+    addedAt: 2026-12-04T06:34:44.106Z
+    model: claude-sonnet-5-5
+  - id: ai-b98e58f3
+    match:
+      - tap turbo icon at max \(speed 2 \? fastest\)
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: turbo
+        Assert: turbo
+        Value: "2"
+    status: candidate
+    fromCase: TC-331
+    addedAt: 2026-12-04T06:34:48.463Z
+    model: claude-sonnet-5-5
+  - id: ai-46dcd1a5
+    match:
+      - verify all 3 speed states are visually distinct
+    priority: 20
+    kind: action
+    rows:
+      - Action: SetTurbo
+        Text: "1"
+        Assert: turbo
+        Value: "1"
+        Description: Set turbo to speed 1
+      - Action: Screenshot
+        Description: Turbo icon at speed 1
+      - Action: SetTurbo
+        Text: "2"
+        Assert: turbo
+        Value: "2"
+        Description: Set turbo to speed 2
+      - Action: Screenshot
+        Description: Turbo icon at speed 2
+      - Action: SetTurbo
+        Text: "3"
+        Assert: turbo
+        Value: "3"
+        Description: Set turbo to speed 3
+      - Action: Screenshot
+        Description: Turbo icon at speed 3
+    status: candidate
+    fromCase: TC-335
+    addedAt: 2026-12-04T06:35:05.181Z
+    model: claude-sonnet-5-5
+  - id: ai-fd7d1cdd
+    match:
+      - icon clearly shows 1 line, 2 lines, 3 lines for each respective speed
+    priority: 20
+    kind: ignore
+    status: candidate
+    fromCase: TC-335
+    addedAt: 2026-12-04T06:35:05.182Z
+    model: claude-sonnet-5-5
+  - id: ai-4cd93b47
+    match:
+      - default autoplay selected at 10 in the popup
+    priority: 20
+    kind: check
+    rows:
+      - Assert: text
+        Value: "10"
+    status: candidate
+    fromCase: TC-343
+    addedAt: 2026-12-04T06:35:18.447Z
+    model: claude-sonnet-5-5
+  - id: ai-027dc082
+    match:
+      - tap autoplay button during active autoplay
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: autoplay
+        Description: Click autoplay button to stop active autoplay
+    status: candidate
+    fromCase: TC-347
+    addedAt: 2026-12-04T06:35:22.247Z
+    model: claude-sonnet-5-5
+  - id: ai-d96b813f
+    match:
+      - close autoplay popup without selecting
+    priority: 20
+    kind: action
+    rows:
+      - Action: MouseClick
+        Target: autoplay
+        Description: Open autoplay popup
+      - Assert: popup
+        Value: AUTOPLAY
+      - Action: KeyPress
+        Key: Escape
+        Description: Close popup without selecting
+      - Assert: popup
+        Value: NONE
+      - Assert: autoplayCounter
+        Value: none
+    status: candidate
+    fromCase: TC-348
+    addedAt: 2026-12-04T06:35:28.384Z
+    model: claude-sonnet-5-5
+  - id: ai-9d57dce1
+    match:
+      - start autoplay with balance sufficient for only 3 of 10 selected spins
+    priority: 20
+    kind: action
+    rows:
+      - Action: StartAutoplay
+        Text: "10"
+        Description: Start autoplay for 10 spins (balance will run out after ~3)
+    status: candidate
+    fromCase: TC-349
+    addedAt: 2026-12-04T06:35:34.421Z
+    model: claude-sonnet-5-5
+  - id: ai-8fff2e4c
+    match:
+      - autoplay stops automatically when balance is insufficient
+    priority: 20
+    kind: check
+    rows:
+      - Action: WaitIdle
+        DurationMs: "60000"
+        Description: Wait for autoplay to stop
+      - Assert: autoplayCounter
+        Value: none
+        Description: Autoplay has stopped
+      - Assert: played
+        Value: <10
+        Description: Fewer than 10 spins were played
+    status: candidate
+    fromCase: TC-349
+    addedAt: 2026-12-04T06:35:34.423Z
+    model: claude-sonnet-5-5
+  - id: ai-95c74761
+    match:
+      - no overdraft
+    priority: 20
+    kind: check
+    rows:
+      - Assert: BALANCE
+        Value: ">=0"
+        Description: Balance did not go negative
+    status: candidate
+    fromCase: TC-349
+    addedAt: 2026-12-04T06:35:34.425Z
+    model: claude-sonnet-5-5
+  - id: ai-e5c08562
+    match:
+      - insufficient balance text visible on screen
+    priority: 20
+    kind: check
+    rows:
+      - Assert: text
+        Value: Insufficient
+        Description: Insufficient balance message is shown
+    status: candidate
+    fromCase: TC-349
+    addedAt: 2026-12-04T06:35:34.425Z
+    model: claude-sonnet-5-5
+  - id: ai-bda4cd63
+    match:
+      - buy bonus is disabled during autoplay
+    priority: 20
+    kind: check
+    rows:
+      - Assert: state
+        Target: buyBonus
+        Value: disabled
+    status: candidate
+    fromCase: TC-351
+    addedAt: 2026-12-04T06:35:42.300Z
+    model: claude-sonnet-5-5
+  - id: ai-146da711
+    match:
+      - the game balance will be exact 0\.00
+    priority: 20
+    kind: check
+    rows:
+      - Assert: BALANCE
+        Value: "0.00"
+    status: candidate
+    fromCase: TC-285
+    addedAt: 2026-12-04T07:05:37.964Z
+    model: claude-sonnet-5-5
