@@ -64,6 +64,75 @@ rules:
     priority: 6
     match: ["(select|pick|choose|set) (the )?bet (to |of )?\\$?{n}"]
     rows: [{ Action: SelectBet, Text: "{n}", Assert: BET, Value: "{n}" }]
+  # ---------- low balance (OpenGame Text = demo balance for the case; GameTest opens the game by direct link) ----------
+  - id: ctx-start-balance
+    kind: context
+    priority: 6
+    match: ["(when (it|the game)( is)? loading,? )?(click|tap)( on)? (the )?settings?,? (then )?(click|tap)( on)? (the )?balance( \\(?under settings?\\)?)?,? (and |then )?(click|tap|select|choose)( on)? \\$?{n}( dollars?)?",
+            "(set|change|load|start with) (the )?(demo |game )?balance (to|as|at|of|with) \\$?{n}( dollars?)?",
+            "(with|using) (a )?(demo )?balance of \\$?{n}( dollars?)?"]
+    rows: [{ Action: OpenGame, Text: "{n}" }]
+  - id: ignore-after-loaded
+    kind: ignore
+    match: ["(then )?after (the )?game( is)? loaded", "when (it|the game)( is)? loading"]
+  - id: select-bet-amount
+    kind: action
+    priority: 6
+    # also "click on Bet and select Minimum value for bet $0.01" (a few words between "select" and the amount)
+    match: ["(click|tap)( on)? (the )?bet( amount| value| button)?,? (and |then )?(select|click|pick|choose|select ?/ ?click)( on)?( [a-z][a-z ,]{0,50}?)? \\$?{n}"]
+    rows: [{ Action: SelectBet, Text: "{n}", Assert: BET, Value: "{n}" }]
+  # "select minimum / maximum bet" without an amount: the game's limits from config/games.yaml (minBet / maxBet)
+  - id: select-min-bet
+    kind: action
+    priority: 5
+    match: ["(click|tap)( on)? (the )?bet( amount| value| button)?,? (and |then )?(select|pick|choose) (the )?(minimum|min|lowest)( bet)?( value| amount)?"]
+    rows: [{ Action: SelectBet, Text: "{game.minBet}", Assert: BET, Value: "{game.minBet}" }]
+  - id: select-max-bet
+    kind: action
+    priority: 5
+    match: ["(click|tap)( on)? (the )?bet( amount| value| button)?,? (and |then )?(select|pick|choose) (the )?(maximum|max|highest)( bet)?( value| amount)?"]
+    rows: [{ Action: SelectBet, Text: "{game.maxBet}", Assert: BET, Value: "{game.maxBet}" }]
+  - id: spin-to-zero
+    kind: action
+    priority: 7
+    match: ["(click|tap|press)( on)? (the )?spin,? if (after (the )?spin )?there (has|is) no win,? (then )?(the )?(bet amount|balance)( should| must| will)?( be| become| reach(es)?)? \\$?0(\\.0+)?",
+            "spin until (the )?balance (is |reaches |becomes )?\\$?0(\\.0+)?",
+            "(lose|spend) (all|the whole) (the )?balance"]
+    rows: [{ Action: SpinUntil, Target: zero balance, Text: "3", Assert: BALANCE, Value: "0" }]
+    note: "Balance $0.00: spin with bet = balance; after a win GameTest opens the game again with the same balance (up to 3 tries, otherwise RETEST)"
+  - id: balance-below-bet
+    kind: action
+    priority: 6
+    match: ["balance (is )?(less|lower) than (the )?(current )?bet"]
+    rows:
+      - { Action: OpenGame, Text: "{game.lowBalance}" }
+      - { Action: MouseClick, Target: spin }
+    note: "Opened with demo balance {game.lowBalance} (config/games.yaml lowBalance, below the default bet) and pressed spin"
+  - id: balance-zero
+    kind: check
+    match: ["balance (reaches|is|becomes|should be|shows) \\$?0(\\.0+)?(?![\\d.])"]
+    rows: [{ Assert: BALANCE, Value: "0" }]
+  - id: low-balance-message
+    kind: check
+    priority: 6
+    match: ["(low|insufficient|insufficent) balance (message|prompt|popup|toast|warning|notification)( or (message|prompt|popup|toast|warning))?( is| gets)?( shown| displayed| appears| visible)?",
+            "(insufficient|insufficent) balance( to place the bet)?( message)?( is)?( shown| displayed| appears)?",
+            "(spin|bet) is blocked with (an |the )?(appropriate|insufficient balance|low balance|error) message",
+            "(bet auto-adjusts|bet is adjusted) or spin is blocked with (an |the )?(appropriate|insufficient balance|low balance|error) message"]
+    rows: [{ Assert: text, Value: "{game.lowBalanceText}" }]
+    note: "Low-balance message checked by its text (config/games.yaml lowBalanceText)"
+  - id: buttons-disabled
+    kind: check
+    priority: 4
+    match: ["{button} ?(/|and|&|,) ?{button2}( buttons?)? (are |is |become |get )?(disabled|greyed out|blocked)"]
+    rows:
+      - { Assert: state, Target: "{button}", Value: disabled }
+      - { Assert: state, Target: "{button2}", Value: disabled }
+  - id: button-disabled-short
+    kind: check
+    priority: 3
+    match: ["{button}( button)? (gets |becomes |is )?(disabled|greyed out)( when (it )?reach(es|ed)? (the )?(minimum|maximum|min|max|lowest|highest)( value| bet| bet value)?)?"]
+    rows: [{ Assert: state, Target: "{button}", Value: disabled }]
   - id: minus-once
     kind: action
     priority: 5
@@ -591,9 +660,10 @@ rules:
     gap: "BuyBonus action"
   - id: manual-low-balance
     kind: manual
-    match: ["balance reaches \\$?0", "balance less than current bet", "balance sufficient for only", "insufficient balance", "low balance"]
-    reason: "Needs a nearly empty demo balance"
-    gap: "Set demo balance / low-balance setup"
+    # low balance itself is automated now (ctx-start-balance, spin-to-zero, balance-below-bet, low-balance-message)
+    match: ["balance sufficient for only"]
+    reason: "Needs a balance that pays for an exact number of spins"
+    gap: "Balance for N spins (OpenGame Text = N x bet)"
   - id: manual-ante
     kind: manual
     match: ["ante mode"]

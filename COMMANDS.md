@@ -102,6 +102,39 @@ The local rules always convert first. **If they fully convert less than 60% of a
   the first bad-key answer. After adding or changing the key, open a **new terminal**.
 - `--no-write` (preview) never calls the AI unless you add `--ai`. At most `ai.maxCasesPerRun` (40) cases per run.
 
+## Add a rule yourself (no YAML editing)
+
+When a case stays PARTIAL / MANUAL because of wording, teach the converter the phrase:
+
+```powershell
+npm run rule -- test "Spin/autoplay disabled"
+npm run rule -- add "set balance to $100" --row "Action=OpenGame, Text={n}"
+npm run rule -- add "bet is blocked" --row "Assert=state, Target=plus, Value=disabled" --row "Assert=state, Target=minus, Value=disabled"
+npm run rule -- add "music is off" --manual "Sound cannot be checked by GameTest"
+npm run rule -- list balance
+npm run rule -- remove learned-001
+```
+
+- `test` shows what a phrase becomes now (as a step and as an expected result), with the rule that made each row.
+- `add` takes the phrase as written in Testiny. Numbers in it become `{n}`, `{n2}`, `{n3}` ... in order (so `$100` also
+  matches `$250`) unless you add `--exact`. Put the phrase and rows in **'single quotes'**: in double quotes Git Bash
+  turns `$0.01` into the shell's name and `$1000` into `000` (the command stops and says so). A row is `Column=value, ...` with MainSheet column names. A row with only Assert/Value is a check.
+  The rows are checked against GameTest's vocabulary before anything is saved.
+- `--pattern "<regex>"` instead of a phrase for wording that varies, e.g. `"(click|tap) (the )?{button} twice"`.
+- Rules go to `rules\learned.yaml` and win over the built-in ones. The next `npm run testiny -- update "<folder>"`
+  converts the PARTIAL / MANUAL cases again with them. Not convertible on update = PARTIAL / MANUAL, not written.
+
+### Low balance ($0.00, balance below the bet)
+
+| Testiny wording | GameTest rows |
+|---|---|
+| click Setting > Balance > $100 (while loading), set balance to $100 | step 1 `OpenGame` Text `100` (demo balance for this case) |
+| click bet amount and select 100.00 | `SelectBet` Text `100.00` + Assert `BET` |
+| click spin, if no win the balance should be $0.00 | `SpinUntil` Target `zero balance` Text `3` + Assert `BALANCE 0`: after a win the game opens again with $100 (3 tries, then RETEST) |
+| Spin disabled | Assert `state` Target `spin` Value `disabled` |
+| low balance / insufficient balance message shown | Assert `text` Value from `lowBalanceText` (config\games.yaml) |
+| Balance less than current bet | `OpenGame` Text `lowBalance` (0.5) + click spin |
+
 ## After a run with failures: heal (built to find real bugs)
 
 ```powershell

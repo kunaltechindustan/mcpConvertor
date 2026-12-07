@@ -53,13 +53,18 @@ export function saveRule(input: NewRule): { id: string; file: string } {
     ...(input.note ? { note: input.note } : {}),
     ...(input.reason ? { reason: input.reason } : {}),
     ...(input.gap ? { gap: input.gap } : {}),
-    priority: 3, // QA-approved wording beats the generic rules
+    priority: 10, // QA-approved wording beats the generic rules (phrases.yaml uses 0-7)
     addedAt: new Date().toISOString(),
     ...(input.approvedBy ? { approvedBy: input.approvedBy } : {}),
   };
+  // compile it BEFORE saving: a bad pattern in learned.yaml would stop every conversion
+  try {
+    loadRules([rule]);
+  } catch (e) {
+    throw new Error(`Not saved - the pattern does not work: ${(e as Error).message.replace(/^.*?: bad pattern/, 'bad pattern')}`);
+  }
   rules.push(rule);
   const header = '# QA-approved phrase rules (added by save_rule / the CLI). Same format as phrases.yaml.\n';
   fs.writeFileSync(FILE, header + YAML.stringify({ rules }));
-  loadRules(); // throws now if the new pattern does not compile
   return { id, file: FILE };
 }

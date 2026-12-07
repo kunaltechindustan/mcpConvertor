@@ -1,0 +1,26 @@
+# QA-approved phrase rules (added by save_rule / the CLI). Same format as phrases.yaml.
+rules:
+  - id: learned-001
+    kind: action
+    match:
+      - minimum value for bet is \$?{n} minimum and \$?{n2} is maximum if it
+        reach equal to minimum value then - button is disable and if it reach to
+        maximum then \+ button is disable
+    rows:
+      - Action: SelectBet
+        Text: "{n}"
+        Assert: BET
+        Value: "{n}"
+      - Assert: state
+        Target: minus
+        Value: disabled
+      - Action: SelectBet
+        Text: "{n2}"
+        Assert: BET
+        Value: "{n2}"
+      - Assert: state
+        Target: plus
+        Value: disabled
+    priority: 10
+    addedAt: 2026-12-07T07:50:39.467Z
+    approvedBy: cli

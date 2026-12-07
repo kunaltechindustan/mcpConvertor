@@ -21,7 +21,8 @@
     "mcp": "node src/mcp/server.ts",
     "test": "node --test --test-concurrency=1 test/",
     "typecheck": "tsc --noEmit",
-    "package": "node scripts/build-tester-package.ts"
+    "package": "node scripts/build-tester-package.ts",
+    "rule": "node src/ruleCli.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

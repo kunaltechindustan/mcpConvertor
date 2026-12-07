@@ -187,7 +187,13 @@ export function assembleCase(mc: ManualCase, set: RuleSet, vocab: Vocab, gameOve
 
   // Assemble final rows
   const testCaseId = `${mc.idPrefix ?? s.caseIdPrefix}${mc.id}`;
-  const rows: StepRow[] = [{ Action: 'OpenGame', Description: 'Open the game' }, ...built.map((b) => b.row)];
+  // an OpenGame row from a rule ("set balance to $100") is not a second open: its Text (demo balance) goes into step 1
+  const isOpen = (r: StepRow) => /^opengame$/i.test(String(r.Action ?? ''));
+  const balance = built.map((b) => b.row).find((r) => isOpen(r) && r.Text)?.Text;
+  const open: StepRow = balance
+    ? { Action: 'OpenGame', Text: balance, Description: `Open the game with demo balance ${balance}`, Rule: built.find((b) => isOpen(b.row) && b.row.Text)?.row.Rule }
+    : { Action: 'OpenGame', Description: 'Open the game' };
+  const rows: StepRow[] = [open, ...built.filter((b) => !isOpen(b.row)).map((b) => b.row)];
   rows.forEach((r, i) => {
     const stepId = i + 1;
     const isLast = i === rows.length - 1;

@@ -40,6 +40,7 @@ typos:              # fixed before matching
 
 filler:             # words that may be left over after matching without making a case PARTIAL
   - verify
+  - then
   - check
   - observe
   - view

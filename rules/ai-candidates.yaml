@@ -207,15 +207,6 @@ rules:
     fromCase: TC-335
     addedAt: 2026-12-04T06:35:05.181Z
     model: claude-sonnet-5-5
-  - id: ai-fd7d1cdd
-    match:
-      - icon clearly shows 1 line, 2 lines, 3 lines for each respective speed
-    priority: 20
-    kind: ignore
-    status: candidate
-    fromCase: TC-335
-    addedAt: 2026-12-04T06:35:05.182Z
-    model: claude-sonnet-5-5
   - id: ai-4cd93b47
     match:
       - default autoplay selected at 10 in the popup
@@ -345,4 +336,160 @@ rules:
     status: candidate
     fromCase: TC-285
     addedAt: 2026-12-04T07:05:37.964Z
+    model: claude-sonnet-5-5
+  - id: ai-d4cfdfb3
+    match:
+      - verify control panel when ante mode is enabled
+    priority: 20
+    kind: action
+    rows:
+      - Action: OpenGame
+      - Action: MouseClick
+        Target: menu
+      - Assert: popup
+        Value: MENU
+      - Action: MouseClick
+        Target: text:ENHANCED PLAY
+      - Action: WaitIdle
+        DurationMs: "2000"
+      - Assert: popup
+        Value: NONE
+      - Assert: ENHANCED PLAY
+        Value: ">0"
+      - Action: Screenshot
+        Description: Control panel with Ante mode enabled
+    status: candidate
+    fromCase: TC-311
+    addedAt: 2026-12-07T07:12:40.974Z
+    model: claude-sonnet-5-5
+  - id: ai-af03ce2e
+    match:
+      - spin button disabled and low balance message or prompt shown
+    priority: 20
+    kind: check
+    rows:
+      - Assert: state
+        Target: spin
+        Value: disabled
+      - Assert: text
+        Value: Insuf+ic?i?ent\s*Balance
+    status: candidate
+    fromCase: TC-315
+    addedAt: 2026-12-07T07:12:44.912Z
+    model: claude-sonnet-5-5
+  - id: ai-5faa5437
+    match:
+      - click on buy bonus button and click on buy button of any card that have
+        buy button then check balance if balance before buy bonus is \$2000 and
+        bonus card amount is \$200 then after buy bonus the bance should be
+        2000-200 = \$1800
+    priority: 20
+    kind: action
+    rows:
+      - Action: OpenGame
+        Text: "2000"
+      - Action: MouseClick
+        Target: buyBonus
+      - Action: BuyBonus
+        Assert: winRules
+      - Assert: BALANCE
+        Value: "1800"
+    status: candidate
+    fromCase: TC-317
+    addedAt: 2026-12-07T07:12:49.067Z
+    model: claude-sonnet-5-5
+  - id: ai-f41a9197
+    match:
+      - menu panel opens showing info, music on/off, and audio on/off options
+    priority: 20
+    kind: check
+    rows:
+      - Action: MouseClick
+        Target: menu
+        Assert: popup
+        Value: MENU
+      - Assert: text
+        Value: Info
+      - Assert: text
+        Value: Music
+      - Assert: text
+        Value: Audio
+    status: candidate
+    fromCase: TC-353
+    addedAt: 2026-12-07T07:13:27.351Z
+    model: claude-sonnet-5-5
+  - id: ai-e5c06507
+    match:
+      - bonus purchase screen opens listing all available bonuses with cost
+    priority: 20
+    kind: check
+    rows:
+      - Assert: popup
+        Value: BUY BONUS
+    status: candidate
+    fromCase: TC-360
+    addedAt: 2026-12-07T07:13:48.648Z
+    model: claude-sonnet-5-5
+  - id: ai-89a1cb6a
+    match:
+      - balance reduced by exact bonus cost shown in purchase popup
+    priority: 20
+    kind: check
+    rows:
+      - Assert: BALANCE
+        Value: "1800"
+    status: candidate
+    fromCase: TC-317
+    addedAt: 2026-12-07T09:34:49.459Z
+    model: claude-sonnet-5-5
+  - id: ai-1055e5c4
+    match:
+      - cannot trigger another spin
+    priority: 20
+    kind: check
+    rows:
+      - Action: MouseClick
+        Target: spin
+      - Action: MouseDown
+        Target: spin
+      - Action: MouseUp
+      - Action: WaitIdle
+        DurationMs: 1000
+      - Assert: played
+        Value: "0"
+    status: candidate
+    fromCase: TC-340
+    addedAt: 2026-12-07T09:35:20.820Z
+    model: claude-sonnet-5-5
+  - id: ai-b509e36e
+    match:
+      - bet change blocked
+    priority: 20
+    kind: check
+    rows:
+      - Action: MouseClick
+        Target: plus
+        Assert: state
+        Value: disabled
+      - Assert: state
+        Target: minus
+        Value: disabled
+      - Assert: state
+        Target: betValue
+        Value: disabled
+    status: candidate
+    fromCase: TC-350
+    addedAt: 2026-12-07T09:35:25.957Z
+    model: claude-sonnet-5-5
+  - id: ai-feaa63e2
+    match:
+      - must stop autoplay first
+    priority: 20
+    kind: check
+    rows:
+      - Assert: autoplayCounter
+        Value: ">0"
+    status: candidate
+    fromCase: TC-350
+    addedAt: 2026-12-07T09:35:25.958Z
     model: claude-sonnet-5-5

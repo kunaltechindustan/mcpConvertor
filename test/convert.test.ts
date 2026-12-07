@@ -41,10 +41,13 @@ test('bet + / - use relative checks, never invented amounts', () => {
   assert.deepEqual(compact(byId('2829').rows), ['OpenGame||||', 'SelectBet||2||', 'MouseClick|minus||BET|<2']);
 });
 
-test('min bet without config stays PARTIAL with a clear note', () => {
+test('min bet uses games.yaml minBet; a game without it stays PARTIAL with a clear note', () => {
   const c = byId('2830');
-  assert.equal(c.status, 'PARTIAL');
-  assert.ok(c.notes.some((n) => n.kind === 'missing-value' && /minBet/.test(n.message)));
+  assert.equal(c.status, 'AUTO'); // Sol Reactor minBet 0.01 (TC-325)
+  assert.ok(c.rows.some((r) => r.Action === 'SelectBet' && r.Text === '0.01'));
+  const [g] = convertCases(manual.filter((m) => m.id === '2830'), { gameId: 'GOLDEN_BOOT_ALPHA' }).cases; // minBet: null
+  assert.equal(g.status, 'PARTIAL');
+  assert.ok(g.notes.some((n) => n.kind === 'missing-value' && /minBet/.test(n.message)));
 });
 
 test('autoplay-disabled cases stay PARTIAL with the GameTest gap (pilot run finding)', () => {

@@ -5,8 +5,8 @@ games:
     gameId: SOL_REACTOR_BETA
     defaultBet: 1                    # bet shown when the game opens
     pickBet: 2                       # bet to select when a case says "select a bet value"
-    minBet: null                     # fill in to convert "at minimum bet" cases
-    maxBet: null                     # fill in to convert "at maximum bet" cases
+    minBet: 0.01                     # Testiny TC-325 (QA, 2026-12-07)
+    maxBet: 1000                     # Testiny TC-326 (QA, 2026-12-07)
     autoplayCount: 10                # count to pick when a case says "start autoplay"
   - folderMatch: "Golden Boot"
     gameId: GOLDEN_BOOT_ALPHA
@@ -41,3 +41,6 @@ spinDefaults:
   manySpins: 100
   coverSpins: 800
   randomSpins: 70       # autoplay count for "observe patterns during autoplay" cases
+  # low balance (also defaults for every game; a game above can set its own)
+  lowBalance: 0.5       # demo balance below defaultBet, for "balance less than current bet" cases (OpenGame Text)
+  lowBalanceText: 'Insuf+ic?i?ent\s*Balance'   # regex of the message: "Insufficent Balance to place the bet." (Stake Engine spelling)

@@ -121,10 +121,11 @@ test('AI effort: before / after %, only the chosen cases are sent, answered case
   assert.equal(ai.afterPercent, 50); // the AI says part of it is manual: still 50%
   assert.deepEqual(ai.queue, ['TC-9004']);
   assert.deepEqual(ai.answered, ['9004']);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2); // first answer had a refused row -> asked once more with the reason
+  assert.match(asked[1].user, /YOUR PREVIOUS ANSWER[\s\S]*refused/);
   // update mode: only the ids given are sent, whatever the %
   const none = await aiConvert(manual, first, { force: true, onlyIds: new Set<string>(), reason: 'update' });
   assert.deepEqual(none.ai.queue, []);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2);
   assert.equal(none.ai.reason, 'update');
 });
