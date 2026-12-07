@@ -12,3 +12,6 @@
 *.webp binary
 *.gif binary
 *.pdf binary
+
+# Tester package launcher for macOS / Linux: a shell script, must keep LF
+package-template/gametest text eol=lf

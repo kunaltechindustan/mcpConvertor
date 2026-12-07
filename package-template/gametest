@@ -1,0 +1,11 @@
+#!/bin/sh
+# GameTest tester package (macOS / Linux) - see SETUP-GUIDE.md
+DIR="$(cd "$(dirname "$0")" && pwd)"
+# macOS: a downloaded package is quarantined; clear it once so node and Playwright can start
+if [ "$(uname)" = "Darwin" ] && xattr -p com.apple.quarantine "$DIR/node/node" >/dev/null 2>&1; then
+  xattr -dr com.apple.quarantine "$DIR" 2>/dev/null
+fi
+if [ ! -x "$DIR/node/node" ]; then
+  chmod +x "$DIR/node/node" "$DIR/gametest" 2>/dev/null
+fi
+exec "$DIR/node/node" "$DIR/app/tester.mjs" "$@"

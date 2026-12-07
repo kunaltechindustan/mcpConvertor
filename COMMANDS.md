@@ -187,6 +187,33 @@ npm run package -- --games "Last One Standing"
 - Updated test cases: send a new zip, or only the new workbook into `games\<game>\` (the newest one runs).
 - Rebuild after GameTest code changes; a workbook-only change needs no rebuild.
 
+### macOS and Linux packages
+
+```powershell
+npm run package -- --platform mac-arm64
+npm run package -- --platform mac-arm64,mac-x64,linux-x64
+npm run package -- --platform all
+```
+
+| Platform | Who | Makes |
+|---|---|---|
+| `win-x64` (default) | Windows 10/11 | `dist\GameTest-Tester-<date>.zip` (unchanged) |
+| `mac-arm64` | Macs with Apple M chips | `dist\GameTest-Tester-mac-arm64-<date>.tar.gz` |
+| `mac-x64` | Intel Macs | `dist\GameTest-Tester-mac-x64-<date>.tar.gz` |
+| `linux-x64` | 64-bit Linux desktops | `dist\GameTest-Tester-linux-x64-<date>.tar.gz` |
+
+- Mac/Linux need the official Node archive of the **same version as this PC's Node** in `.node-cache\`
+  (gitignored): `node-v<ver>-darwin-arm64.tar.gz`, `-darwin-x64.tar.gz`, `-linux-x64.tar.xz` from
+  `https://nodejs.org/dist/v<ver>/`. Missing: the build stops and prints the URL; `--fetch-node` downloads it.
+  Every archive is checked against nodejs.org's `SHASUMS256.txt`. After updating Node on this PC, fetch again.
+- The package has a `gametest` shell launcher and `node/node`, packed as `.tar.gz` by the build itself so both
+  stay executable. The launcher clears the macOS quarantine flag on its first run.
+- Guides: `package-template\SETUP-GUIDE-mac.md` / `SETUP-GUIDE-linux.md` (shipped as `SETUP-GUIDE.md`).
+- On Mac/Linux, runs use Chrome automatically when Edge is missing (unless `run.yaml` or `--browsers` names
+  browsers). Login: Chrome, else Edge, else Playwright's Chromium (`gametest browsers chromium`).
+- Real Safari cannot be automated; WebKit (`gametest browsers`) is its engine.
+- These packages are built on Windows and **cannot be run-tested here**: try one on a real Mac before sending it out.
+
 ## Run the new file in GameTest (with the full path)
 
 Shorter: `npm run gametest "<game>"` in MCPTestConvertor (above). With the path, go to GameTest first:

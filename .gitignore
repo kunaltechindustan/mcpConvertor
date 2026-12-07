@@ -31,3 +31,6 @@ npm-debug.log*
 
 # ---- tester package build output (npm run package)
 /dist/
+
+# ---- official Node archives for the macOS / Linux tester packages (npm run package -- --platform ...)
+/.node-cache/
