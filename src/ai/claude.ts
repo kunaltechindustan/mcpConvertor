@@ -27,17 +27,24 @@ export function setClaudeTransport(fake: ClaudeTransport | undefined) {
 }
 
 function envKey(name: string): string | undefined {
-  let key = process.env[name]?.trim();
-  if (!key && process.platform === 'win32') {
+  if (savedKeys.has(name)) return savedKeys.get(name);
+  let key: string | undefined;
+  // Windows: the SAVED user variable wins. A terminal opened inside an app (VS Code, Claude, Windows Terminal) keeps the
+  // value from when that app started, so after replacing a key it would still send the old (revoked) one.
+  if (process.platform === 'win32' && !process.env.GAMETEST_KEY_FROM_PROCESS) {
     try {
       key = execFileSync('powershell', ['-NoProfile', '-Command', `[Environment]::GetEnvironmentVariable('${name}','User')`], { encoding: 'utf8', windowsHide: true }).trim();
-      if (key) process.env[name] = key;
     } catch {
-      /* no key */
+      /* fall back to the process copy */
     }
   }
-  return key || undefined;
+  key = key || process.env[name]?.trim() || undefined;
+  if (key) process.env[name] = key; // child processes get the same (current) key
+  savedKeys.set(name, key);
+  return key;
 }
+/** Read once per run: the saved value does not change while a conversion runs. */
+const savedKeys = new Map<string, string | undefined>();
 
 export const anthropicKey = () => envKey('ANTHROPIC_API_KEY');
 
